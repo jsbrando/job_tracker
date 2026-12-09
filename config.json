@@ -1,7 +1,119 @@
 {
-  "_comment": "Job tracker settings. host is fixed to 127.0.0.1 (local only).",
+  "_comment": "Job tracker settings. host is fixed to 127.0.0.1 (local only). The 'fit' block holds the generic Fit-score weights and tiers; your personal values (skill ratings, home address) live in config/profile.json, which stays local. The skill catalog is in config/skills.json.",
   "host": "127.0.0.1",
   "port": 8765,
   "open_browser": true,
-  "browser": "brave"
+  "browser": "brave",
+  "fit": {
+    "weights": {
+      "skills": 40,
+      "role": 20,
+      "location": 15,
+      "pay": 15,
+      "job_type": 10
+    },
+    "skills": {
+      "_comment": "Each skill a job asks for gets weight 1.0 if it is in a required section, else 0.5 (preferred or just mentioned). Credit = your rating / full_credit_rating, capped at 1. Score = weight x sum(weight x credit) / sum(weight). Required skills you rate below missing_below_rating cost missing_penalty_each points each, up to missing_penalty_cap.",
+      "full_credit_rating": 4.75,
+      "required_weight": 1.0,
+      "other_weight": 0.5,
+      "missing_below_rating": 2,
+      "missing_penalty_each": 2.5,
+      "missing_penalty_cap": 10,
+      "no_data_credit": 0.5,
+      "unrated_level_ratings": {
+        "primary": 4,
+        "secondary": 3,
+        "absent": 0
+      }
+    },
+    "role": {
+      "_comment": "First matching rule wins. Patterns are case-insensitive regexes. 'fields' says what text to test.",
+      "rules": [
+        {
+          "points": 5,
+          "label": "junior / principal / staff / manager",
+          "fields": [
+            "title"
+          ],
+          "pattern": "\\b(junior|jr\\.?|associate|intern|entry[- ]level|principal|staff|manager|director|head of|vp)\\b"
+        },
+        {
+          "points": 10,
+          "label": "architect / pre-sales",
+          "fields": [
+            "title",
+            "source"
+          ],
+          "pattern": "\\b(architect|pre-?sales|solutions? engineer|solution engineer)\\b"
+        },
+        {
+          "points": 15,
+          "label": "DevOps / SRE",
+          "fields": [
+            "title"
+          ],
+          "pattern": "\\b(devops|site reliability|sre)\\b"
+        },
+        {
+          "points": 20,
+          "label": "data / analytics engineer",
+          "fields": [
+            "title"
+          ],
+          "pattern": "\\b(data engineer(ing)?|analytics engineer(ing)?|azure data engineer)\\b"
+        }
+      ],
+      "default_points": 10,
+      "default_label": "role unclear"
+    },
+    "location": {
+      "remote_points": 15,
+      "unknown_points": 8,
+      "hybrid_tiers": [
+        {
+          "max_minutes": 30,
+          "points": 10
+        },
+        {
+          "max_minutes": 45,
+          "points": 5
+        }
+      ],
+      "onsite_tiers": [
+        {
+          "max_minutes": 30,
+          "points": 5
+        }
+      ],
+      "beyond_points": 0,
+      "fallback_mph": 45,
+      "fallback_road_factor": 1.3,
+      "user_agent": "JobTrackerFit/1.0 (personal local job tracker; https://github.com/jsbrando/job_tracker)",
+      "geocode_delay_seconds": 1.1,
+      "patterns": {
+        "hybrid": "\\bhybrid\\b|\\d\\s*(?:[-\\u2013]\\s*\\d\\s*)?days?\\s*(?:/|a|per)?\\s*(?:week|wk)?\\s*(?:in|at|from)\\s*(?:the\\s*)?(?:office|on-?site)",
+        "remote": "\\bremote\\b|\\bteleworking\\b|\\btelework\\b|\\bwork(?:ing)? from (?:home|anywhere)\\b|\\bfully distributed\\b",
+        "onsite": "\\bon-?site\\s+(?:role|position|only|required)|\\b(?:role|position|job) is (?:fully |100% )?on-?site\\b|\\bon-?site\\s*\\(|\\bin[- ]office\\s+(?:5|five)\\s+days\\b|\\bnot (?:a )?remote\\b",
+        "description_remote": "(?:fully|100%|completely)\\s+remote|\\bremote\\s*(?:[-\\u2013\\u2014(]|role\\b|position\\b|opportunity\\b|work\\b|job\\b|only\\b|usa\\b|u\\.s\\.)|(?:location|work location|work model|worksite flexibility|work arrangement|work setup|work type)\\s*:\\s*(?:100%\\s*)?(?:fully\\s*)?remote|(?:can|may) be (?:performed |done )?remote|\\btelework|work from anywhere|in a (?:fully )?remote environment|\\bremote employees\\b",
+        "description_hybrid": "\\bhybrid\\s*(?:work|role|position|schedule|model|environment|arrangement|setup|basis|opportunity)\\b|\\b(?:work|working|position is|role is|this is a)\\s+hybrid\\b|\\bhybrid\\s*[:(\\u2013-]\\s*\\d|\\bwork model\\s*:\\s*hybrid|\\d\\s*(?:[-\\u2013]\\s*\\d\\s*)?days?\\s*(?:/|a|per)?\\s*(?:week|wk)?\\s*(?:in|at|from)\\s*(?:the\\s*)?(?:office|on-?site)"
+      }
+    },
+    "pay": {
+      "hours_per_year": 2080,
+      "floor_points": 5,
+      "full_points": 15,
+      "none_points": 8,
+      "below_floor_points": 0
+    },
+    "job_type": {
+      "full_time": 10,
+      "contract_to_hire": 9,
+      "contract_12_plus": 8,
+      "contract_6_to_12": 5,
+      "contract_under_6": 2,
+      "contract_unknown_length": 5,
+      "unknown": 5
+    }
+  }
 }

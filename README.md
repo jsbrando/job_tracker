@@ -34,7 +34,9 @@ Columns: **Date Scanned | Date Posted | Job Title | Company | Location | Type | 
   (with a length when stated, e.g. `Contract, 6 months`), or `Contract-to-hire`.
   It shows "—" when the posting doesn't say.
 - **Salary Posted** shows the posted rate with an *hourly* or *annual* tag, or *Not posted*.
-- **Fit** is a **placeholder**. The formula isn't decided yet, so it shows "—" until a score is stored.
+- **Fit %** is a score out of 100 for how well the job matches you (see [Fit score](#fit-score)).
+  It's a colored badge: green 80+, light green 70-79, amber 55-69, red below 55. Click a column
+  header to sort by it. Hover a score for a summary; click it to pin the full breakdown under the row.
 - **Applied**: check when you actually submitted an application.
 - **Ignore**: check to hide the job from the Active list. It moves to the **Ignored** list
   (the *Ignored* tab) and future scans will never add it again. Uncheck it there to bring it back.
@@ -51,16 +53,20 @@ Columns: **Date Scanned | Date Posted | Job Title | Company | Location | Type | 
 GitHub-Ava\
   Start Job Tracker.bat   launcher (starts server, opens Brave)
   server.py               local web server + JSON API (127.0.0.1; port from config.json)
-  add_jobs.py             merges newly scanned jobs into data/jobs.json
+  add_jobs.py             merges newly scanned jobs into data/jobs.json (and scores them)
+  fit.py                  Fit % score (python fit.py --rescore)
   jobstore.py             shared helpers: file I/O, stable job ids, merge, marks
-  config.json             port and browser settings
+  config.json             port, browser settings and the generic Fit weights and tiers
   config\
-    profile.json          your Fit profile from your resume (local only, not in Git)
+    skills.json           skill catalog for Fit: skill names and the words that match them
+    profile.json          your personal Fit values: skill ratings, home, pay floor (local only, not in Git)
   README.md
   .gitignore
   data\
-    jobs.json             jobs written by the scanner
+    jobs.json             jobs written by the scanner, with their Fit scores
     state.json            your Applied / Ignore marks, keyed by job id
+    descriptions\         the posting text of each job, <job id>.txt (used for Fit)
+    geo_cache.json        cached city lookups and drive times (used for Fit)
   web\
     index.html            the page
     app.js
@@ -70,7 +76,8 @@ GitHub-Ava\
 `jobs.json` and `state.json` are kept separate on purpose: the scan only writes
 `jobs.json`, and your checkbox clicks only write `state.json`, so neither can
 overwrite the other. The GitHub repo (https://github.com/jsbrando/job_tracker) is public, so
-`data/` and `config/profile.json` are listed in `.gitignore` and stay on your PC only.
+`data/` (job list, descriptions, geo cache) and `config/profile.json` are listed in `.gitignore`
+and stay on your PC only.
 
 ### data/jobs.json
 
@@ -90,13 +97,16 @@ overwrite the other. The GitHub repo (https://github.com/jsbrando/job_tracker) i
       "salary_type": "hourly | annual | none",
       "url": "https://...",
       "source": "LinkedIn",
-      "fit": null
+      "fit": 82,
+      "fit_score": 82,
+      "fit_breakdown": { "parts": { "...": "..." }, "notes": ["..."] }
     }
   ]
 }
 ```
 
-(The block above shows the shape only; the shipped `jobs.json` is empty.)
+(The block above shows the shape only; the shipped `jobs.json` is empty.) `fit`, `fit_score` and
+`fit_breakdown` are written by `fit.py`; `fit` and `fit_score` hold the same number.
 
 - `date_posted`: the date the company posted the job (empty if unknown). The old key
   `date_found` is still accepted when adding jobs; it is stored as `date_posted`.
@@ -141,9 +151,58 @@ Or from Python: `from jobstore import merge_jobs; summary = merge_jobs(list_of_j
 - also skips a job that matches an existing job's company + title, even if one has a URL and
   the other doesn't (so adding a URL to a tracked job can't create a duplicate later);
 - never re-adds a job you marked **Ignored** in `state.json`;
+- scores each new job's Fit. A job can carry a `"description"` (the posting text) or a
+  `"description_file"` (path to a text file); it is saved in `data/descriptions/<id>.txt` and used
+  for the skills part. With no description, the skills part gets a neutral score;
 - never changes existing job records or your marks;
 - fills in `date_scanned` with today (or `--scan-date`) if missing; `date_posted` stays empty if not given;
 - prints how many were added, skipped as already tracked, and skipped as ignored.
+
+## Fit score
+
+Fit is out of 100, from five parts. The weights and tiers are in `config.json` (`fit`); the skill
+catalog is `config/skills.json`; your personal values are in `config/profile.json`.
+
+| Part | Max | How it is scored |
+|---|---|---|
+| **Skills** | 40 | Each skill the job asks for counts with weight 1.0 if it is in a *required* section of the posting, or 0.5 if it is preferred or only mentioned. Your credit for a skill is your rating divided by 4.75, capped at 1. Skills = 40 x sum(weight x credit) / sum(weight). Required skills you rate below 2 each cost 2.5 points, up to 10 in total ("missing: ..."). |
+| **Role and level** | 20 | Senior or mid-senior Data Engineer / Analytics Engineer 20; DevOps or SRE 15; architect or pre-sales 10; junior, Principal, Staff or manager 5; unclear 10. Based on the job title. |
+| **Location** | 15 | Remote 15. Hybrid: 10 within a 30-minute drive of home, 5 for 30-45 minutes, 0 beyond. On-site: 5 within 30 minutes, otherwise 0. Remote status unknown: 8 (marked unknown). |
+| **Pay** | 15 | The top of the posted range, with annual pay converted to hourly at 2,080 hours. At or above your "full points" rate: 15. Between your floor and that rate: 5 to 15, in a straight line. Below your floor: 0 and a "below floor" flag. No pay posted: 8. |
+| **Job type** | 10 | Full Time 10; contract-to-hire 9; contract of 12+ months 8; 6-12 months 5; under 6 months 2; unknown 5. |
+
+How the pieces are found:
+- **Skills** come from the job's description (`data/descriptions/<id>.txt`). The description is split into
+  required, preferred and other sections by its headings; company text, pay and legal notices are ignored.
+  A skill is matched by whole-word aliases from `config/skills.json`.
+- A skill you haven't rated uses a level from your profile: primary 4, secondary 3, absent 0.
+- **AI / ML** has two ratings: one for building AI, ML or GenAI solutions, and one for using AI coding tools
+  (Copilot, Claude, Codex). Building wins when a posting has both; if unclear it uses the building rating.
+- **Location**: remote status comes from the job's location field first, then the posting text. For hybrid or
+  on-site jobs the city is looked up with OpenStreetMap Nominatim (one request per second) and the drive time
+  from home with the public OSRM server. If a lookup fails, it estimates straight-line miles x 1.3 at 45 mph
+  (shown as "est."). Results are cached in `data/geo_cache.json`.
+- Anything guessed or unknown is marked on the score ("estimated"/"unknown") and in the breakdown.
+
+### Adding or changing your skill ratings
+
+Open `config/profile.json` and add a line under `skill_ratings`:
+
+```json
+"snowflake": 2.5,
+"Terraform": 3
+```
+
+The key is a skill id from `config/skills.json`, or just a skill name (the name is then used as the match
+word; add more words under `skill_aliases` if you like). Then recompute everything:
+
+```powershell
+python fit.py --rescore
+```
+
+No code change is needed. Other commands: `python fit.py --explain <job id>` prints one job's breakdown, and
+`python fit.py --geocode-home` looks up your home coordinates once (from `home.address` in `profile.json`).
+Your address and coordinates only ever live in `config/profile.json`, which is not committed.
 
 ## API (used by the page)
 

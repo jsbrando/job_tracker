@@ -24,6 +24,7 @@ BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 JOBS_FILE = DATA_DIR / "jobs.json"
 STATE_FILE = DATA_DIR / "state.json"
+DESCRIPTIONS_DIR = DATA_DIR / "descriptions"
 CONFIG_FILE = BASE_DIR / "config.json"
 
 DEFAULT_CONFIG = {
@@ -230,6 +231,10 @@ def normalize_job(raw: dict, scan_date: str | None = None) -> dict:
         "source": str(raw.get("source") or "").strip(),
         "fit": raw.get("fit"),
     }
+    # Written by fit.py. Kept when a record that already has them is normalized again.
+    for extra in ("fit_score", "fit_breakdown"):
+        if raw.get(extra) is not None:
+            job[extra] = raw[extra]
     if not job["title"]:
         raise ValueError("job is missing a title")
     if job["salary_type"] not in SALARY_TYPES:
@@ -265,11 +270,32 @@ def _ct_key(job: dict) -> str:
     return f"{c}|{t}" if (c and t) else ""
 
 
+def _score_new_job(job: dict, raw: dict) -> None:
+    """Save the job's description (if given) and compute its Fit. Never blocks adding the job."""
+    text = raw.get("description")
+    if not text and raw.get("description_file"):
+        try:
+            text = Path(str(raw["description_file"])).read_text(encoding="utf-8-sig")
+        except OSError:
+            text = None
+    try:
+        import fit  # local import: fit.py imports this module
+        if text and str(text).strip():
+            DESCRIPTIONS_DIR.mkdir(parents=True, exist_ok=True)
+            (DESCRIPTIONS_DIR / f"{job['id']}.txt").write_text(str(text), encoding="utf-8", newline="\n")
+        score, breakdown = fit.score_job(job, str(text) if text else None)
+        fit.apply_score(job, score, breakdown)
+    except Exception as e:  # scoring problems must not stop a job from being added
+        print(f"  (could not score {job.get('title')!r}: {e})")
+
+
 def merge_jobs(batch, scan_date: str | None = None) -> dict:
     """Add new jobs to data/jobs.json.
 
     Skips any job whose id is already in jobs.json (dedupe) and any job that
     Jason has marked Ignored in state.json. Existing records are never changed.
+    A job may carry a "description" (text) or "description_file" (path to a text file).
+    It is saved to data/descriptions/<id>.txt and used to score the job's Fit.
     Returns a summary dict.
     """
     if isinstance(batch, dict):
@@ -303,6 +329,7 @@ def merge_jobs(batch, scan_date: str | None = None) -> dict:
             elif jid in existing or jid in seen_in_batch or (ct and ct in existing_ct):
                 skipped_existing.append(label)
             else:
+                _score_new_job(job, raw)
                 jobs_data["jobs"].append(job)
                 seen_in_batch.add(jid)
                 if ct:

@@ -8,6 +8,7 @@
     search: "",
     sortKey: "date_scanned",
     sortDir: "desc",
+    openFit: new Set(),   // job ids whose Fit breakdown is pinned open
   };
 
   const $ = (sel) => document.querySelector(sel);
@@ -45,11 +46,127 @@
     return job.date_posted || job.date_found || "";
   }
 
+  // ------------------------------------------------------------ Fit helpers
+  function fitValue(job) {
+    const v = job.fit_score !== undefined && job.fit_score !== null ? job.fit_score : job.fit;
+    if (v === null || v === undefined || v === "") return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function fitClass(n) {
+    if (n >= 80) return "fit-great";
+    if (n >= 70) return "fit-good";
+    if (n >= 55) return "fit-ok";
+    return "fit-low";
+  }
+
+  const PART_LABELS = {
+    skills: "Skills", role: "Role & level", location: "Location", pay: "Pay", job_type: "Job type",
+  };
+  const fmt = (n) => (Math.round(n * 10) / 10).toString();
+
+  function fitSummary(job) {
+    const bd = job.fit_breakdown;
+    if (!bd || !bd.parts) return "Fit score (no breakdown stored). Run: python fit.py --rescore";
+    const lines = Object.keys(PART_LABELS).filter((k) => bd.parts[k]).map((k) => {
+      const p = bd.parts[k];
+      return `${PART_LABELS[k]}: ${fmt(p.points)}/${p.max}${p.estimated ? " (est.)" : ""}  ${p.detail || ""}`;
+    });
+    if (bd.skills_penalty) lines.push(`Missing must-haves: ${fmt(bd.skills_penalty)}`);
+    if ((bd.notes || []).length) lines.push("", ...bd.notes);
+    lines.push("", "Click for details");
+    return lines.join("\n");
+  }
+
+  function breakdownRow(job) {
+    const bd = job.fit_breakdown;
+    const tr = document.createElement("tr");
+    tr.className = "breakdown-row";
+    tr.dataset.for = job.id;
+    const cell = document.createElement("td");
+    cell.colSpan = 10;
+    const box = document.createElement("div");
+    box.className = "breakdown";
+    const head = document.createElement("div");
+    head.className = "breakdown-head";
+    head.textContent = `Fit ${fitValue(job)}% · ${job.title} · ${job.company}`;
+    box.appendChild(head);
+    if (!bd || !bd.parts) {
+      const p = document.createElement("p");
+      p.className = "muted";
+      p.textContent = "No breakdown stored for this job. Run: python fit.py --rescore";
+      box.appendChild(p);
+    } else {
+      const table = document.createElement("table");
+      table.className = "parts";
+      for (const k of Object.keys(PART_LABELS)) {
+        const p = bd.parts[k];
+        if (!p) continue;
+        const r = document.createElement("tr");
+        const name = document.createElement("td"); name.textContent = PART_LABELS[k];
+        const pts = document.createElement("td"); pts.className = "pts"; pts.textContent = `${fmt(p.points)} / ${p.max}`;
+        const bar = document.createElement("td");
+        const track = document.createElement("div"); track.className = "bar";
+        const fill = document.createElement("div"); fill.className = "bar-fill" + (p.estimated ? " est" : "");
+        fill.style.width = `${Math.max(0, Math.min(100, (p.points / p.max) * 100))}%`;
+        track.appendChild(fill); bar.appendChild(track);
+        const det = document.createElement("td"); det.className = "det";
+        det.textContent = (p.detail || "") + (p.estimated ? "  (estimated)" : "");
+        r.append(name, pts, bar, det);
+        table.appendChild(r);
+      }
+      if (bd.skills_penalty) {
+        const r = document.createElement("tr");
+        const name = document.createElement("td"); name.textContent = "Missing must-haves";
+        const pts = document.createElement("td"); pts.className = "pts neg"; pts.textContent = fmt(bd.skills_penalty);
+        const bar = document.createElement("td");
+        const det = document.createElement("td"); det.className = "det";
+        det.textContent = (bd.notes || []).filter((n) => n.startsWith("missing:")).join("; ");
+        r.append(name, pts, bar, det);
+        table.appendChild(r);
+      }
+      box.appendChild(table);
+      const notes = (bd.notes || []).filter((n) => !n.startsWith("missing:"));
+      if (notes.length) {
+        const ul = document.createElement("ul");
+        ul.className = "notes";
+        for (const n of notes) { const li = document.createElement("li"); li.textContent = n; ul.appendChild(li); }
+        box.appendChild(ul);
+      }
+      const m = bd.skills_matched || [];
+      if (m.length) {
+        const sk = document.createElement("div");
+        sk.className = "skills-matched";
+        const lab = document.createElement("span");
+        lab.className = "muted";
+        lab.textContent = "Skills the job asks for (your rating): ";
+        sk.appendChild(lab);
+        for (const s of m) {
+          const chip = document.createElement("span");
+          chip.className = "chip" + (s.weight >= 1 ? " req" : "");
+          chip.title = s.weight >= 1 ? "Required" : "Preferred or mentioned";
+          chip.textContent = `${s.skill} ${fmt(s.rating)}`;
+          sk.appendChild(chip);
+        }
+        box.appendChild(sk);
+      }
+    }
+    cell.appendChild(box);
+    tr.appendChild(cell);
+    return tr;
+  }
+
+  function toggleBreakdown(id) {
+    if (state.openFit.has(id)) state.openFit.delete(id); else state.openFit.add(id);
+    render();
+  }
+
   function sortValue(job, key) {
     const m = markFor(job.id);
     switch (key) {
       case "salary": return salarySortValue(job);
-      case "fit": return (job.fit === null || job.fit === undefined) ? null : Number(job.fit);
+      case "fit": return fitValue(job);
       case "date_posted": return datePosted(job).toLowerCase() || null;
       case "applied": return m.applied ? 1 : 0;
       case "ignored": return m.ignored ? 1 : 0;
@@ -126,7 +243,10 @@
     });
 
     rowsEl.replaceChildren();
-    for (const job of list) rowsEl.appendChild(renderRow(job));
+    for (const job of list) {
+      rowsEl.appendChild(renderRow(job));
+      if (state.openFit.has(job.id)) rowsEl.appendChild(breakdownRow(job));
+    }
 
     if (list.length === 0) {
       emptyEl.classList.remove("hidden");
@@ -211,13 +331,29 @@
     }
     tr.appendChild(salTd);
 
-    // FIT PLACEHOLDER: the formula is not decided yet. Shows the stored value, or "—" when null.
+    // Fit %: a colored badge. Hover shows a summary, click pins the full breakdown under the row.
     const fitTd = td(null, "fit");
-    if (job.fit === null || job.fit === undefined || job.fit === "") {
+    const fitVal = fitValue(job);
+    if (fitVal === null) {
       fitTd.textContent = "—";
-      fitTd.title = "Fit score not calculated yet (formula pending)";
+      fitTd.title = "Fit not calculated yet. Run: python fit.py --rescore";
     } else {
-      fitTd.textContent = `${job.fit}%`;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "fit-badge " + fitClass(fitVal);
+      btn.textContent = `${fitVal}%`;
+      btn.title = fitSummary(job);
+      btn.setAttribute("aria-label", `Fit ${fitVal} percent. Show breakdown`);
+      btn.addEventListener("click", () => toggleBreakdown(job.id));
+      fitTd.appendChild(btn);
+      const bd = job.fit_breakdown;
+      if (bd && ((bd.flags || []).length || (bd.estimated_parts || []).length)) {
+        const dot = document.createElement("span");
+        dot.className = "fit-flag" + ((bd.flags || []).some((f) => /below floor|limited/.test(f)) ? " bad" : "");
+        dot.textContent = (bd.flags || []).some((f) => /below floor/.test(f)) ? "below floor"
+          : (bd.flags || []).some((f) => /limited/.test(f)) ? "check eligibility" : "partly estimated";
+        fitTd.appendChild(dot);
+      }
     }
     tr.appendChild(fitTd);
 

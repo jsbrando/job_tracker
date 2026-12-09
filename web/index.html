@@ -39,7 +39,7 @@
             <th data-sort="location" class="sortable">Location <span class="arrow"></span></th>
             <th data-sort="job_type" class="sortable" title="Full Time, Part Time, Contract (with length if stated), or Contract-to-hire">Type <span class="arrow"></span></th>
             <th data-sort="salary" class="sortable">Salary Posted <span class="arrow"></span></th>
-            <th data-sort="fit" class="sortable" title="Fit score formula not decided yet (placeholder)">Fit <span class="placeholder-tag">placeholder</span> <span class="arrow"></span></th>
+            <th data-sort="fit" class="sortable" title="Fit % out of 100: skills, role, location, pay and job type. Click a score to see how it was worked out.">Fit % <span class="arrow"></span></th>
             <th data-sort="applied" class="sortable center">Applied <span class="arrow"></span></th>
             <th data-sort="ignored" class="sortable center">Ignore <span class="arrow"></span></th>
           </tr>
@@ -52,7 +52,7 @@
 
   <footer>
     <span id="save-status" class="save-status">Changes save automatically.</span>
-    <span class="muted">Fit column: formula not decided yet. It stays blank ("—") until we define it.</span>
+    <span class="muted">Fit %: hover a score for the breakdown, click it to pin the details. Rescore with <code>python fit.py --rescore</code>.</span>
   </footer>
 
   <script src="/app.js"></script>

@@ -3,6 +3,10 @@
 Jobs already in jobs.json are skipped (dedupe), and jobs Jason marked Ignored
 are never re-added. Existing job records are not modified.
 
+Each new job is scored for Fit. Give a job a "description" (the posting text) or a
+"description_file" (path to a text file) so the skills part can be scored; the text is
+saved in data/descriptions/. Without one, the skills part gets a neutral score.
+
 Usage:
   python add_jobs.py path\\to\\new_jobs.json          # a list of jobs, or {"jobs": [...]}
   python add_jobs.py new_jobs.json --scan-date 2026-12-10

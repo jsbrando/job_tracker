@@ -1,0 +1,439 @@
+{
+  "_comment": "Generic skill catalog used by fit.py. 'aliases' are matched as whole words, case-insensitive; an alias starting with 'cs:' is case-sensitive. Your ratings for these skills go in config/profile.json under skill_ratings (by id). To track a new skill, add an entry here (or just rate it by name in profile.json and the name is used as its alias).",
+  "skills": [
+    {
+      "id": "sql",
+      "label": "SQL / T-SQL",
+      "aliases": [
+        "SQL",
+        "T-SQL",
+        "SQL Server",
+        "Spark SQL",
+        "Databricks SQL"
+      ]
+    },
+    {
+      "id": "azure",
+      "label": "Azure platform",
+      "aliases": [
+        "Azure",
+        "Microsoft Azure"
+      ]
+    },
+    {
+      "id": "etl",
+      "label": "ETL / ELT pipelines",
+      "aliases": [
+        "ETL",
+        "ELT",
+        "data pipeline",
+        "data pipelines",
+        "data integration",
+        "data ingestion",
+        "ingestion pipeline"
+      ]
+    },
+    {
+      "id": "python",
+      "label": "Python",
+      "aliases": [
+        "Python"
+      ]
+    },
+    {
+      "id": "data_quality",
+      "label": "Data quality / validation",
+      "aliases": [
+        "data quality",
+        "data validation",
+        "reconciliation",
+        "data integrity",
+        "data accuracy"
+      ]
+    },
+    {
+      "id": "governance",
+      "label": "Data governance / lineage / catalog",
+      "aliases": [
+        "data governance",
+        "metadata",
+        "data lineage",
+        "data catalog",
+        "Purview",
+        "Collibra",
+        "Atlan"
+      ]
+    },
+    {
+      "id": "data_modeling",
+      "label": "Data modeling",
+      "aliases": [
+        "data modeling",
+        "data modelling",
+        "dimensional modeling",
+        "Data Vault",
+        "star schema",
+        "semantic model",
+        "semantic models",
+        "schema design",
+        "data model",
+        "data models",
+        "modeling",
+        "modelling"
+      ]
+    },
+    {
+      "id": "perf_tuning",
+      "label": "Performance tuning",
+      "aliases": [
+        "performance tuning",
+        "query optimization",
+        "query tuning",
+        "performance optimization",
+        "optimization",
+        "optimize",
+        "optimizing",
+        "tuning",
+        "performance management"
+      ]
+    },
+    {
+      "id": "monitoring",
+      "label": "Monitoring / observability",
+      "aliases": [
+        "monitoring",
+        "observability",
+        "alerting"
+      ]
+    },
+    {
+      "id": "power_bi",
+      "label": "Power BI / BI dashboards",
+      "aliases": [
+        "Power BI",
+        "Qlik",
+        "BI tools",
+        "dashboards",
+        "dashboard"
+      ]
+    },
+    {
+      "id": "spark",
+      "label": "Spark / PySpark",
+      "aliases": [
+        "Spark",
+        "PySpark",
+        "Apache Spark"
+      ]
+    },
+    {
+      "id": "cicd",
+      "label": "CI/CD",
+      "aliases": [
+        "CI/CD",
+        "CICD",
+        "continuous integration",
+        "continuous delivery",
+        "continuous deployment"
+      ]
+    },
+    {
+      "id": "databricks",
+      "label": "Databricks",
+      "aliases": [
+        "Databricks",
+        "Azure Databricks"
+      ]
+    },
+    {
+      "id": "data_warehousing",
+      "label": "Data warehousing",
+      "aliases": [
+        "data warehouse",
+        "data warehousing",
+        "EDW",
+        "Fabric Warehouse",
+        "data mart",
+        "cs:DW"
+      ]
+    },
+    {
+      "id": "lakehouse",
+      "label": "Lakehouse / medallion",
+      "aliases": [
+        "lakehouse",
+        "medallion"
+      ]
+    },
+    {
+      "id": "git",
+      "label": "Git / source control",
+      "aliases": [
+        "cs:Git",
+        "GitHub",
+        "source control",
+        "version control",
+        "GitOps",
+        "Bitbucket"
+      ]
+    },
+    {
+      "id": "migration",
+      "label": "Data migration / modernization",
+      "aliases": [
+        "data migration",
+        "migration",
+        "migrations",
+        "modernization",
+        "modernisation"
+      ]
+    },
+    {
+      "id": "ai_ml",
+      "label": "AI / ML / GenAI",
+      "aliases": [
+        "AI/ML",
+        "machine learning",
+        "generative AI",
+        "GenAI",
+        "cs:RAG",
+        "embeddings",
+        "vector database",
+        "vector search",
+        "LLM",
+        "LLMs",
+        "cs:ML",
+        "AI agents",
+        "agentic AI",
+        "agentic"
+      ],
+      "variants": {
+        "assisted_dev": [
+          "Copilot",
+          "GitHub Copilot",
+          "Claude",
+          "Codex",
+          "AI-assisted",
+          "AI assisted",
+          "AI coding",
+          "coding assistant",
+          "coding assistants"
+        ]
+      },
+      "note": "Rating depends on meaning: key 'default' = building AI/ML/GenAI solutions; 'assisted_dev' = using AI coding tools. Building keywords win when both appear."
+    },
+    {
+      "id": "aws",
+      "label": "AWS",
+      "aliases": [
+        "AWS",
+        "Amazon Web Services"
+      ]
+    },
+    {
+      "id": "fabric",
+      "label": "Microsoft Fabric",
+      "aliases": [
+        "Microsoft Fabric",
+        "cs:Fabric"
+      ]
+    },
+    {
+      "id": "synapse",
+      "label": "Azure Synapse",
+      "aliases": [
+        "Synapse",
+        "Azure Synapse"
+      ]
+    },
+    {
+      "id": "azure_devops",
+      "label": "Azure DevOps",
+      "aliases": [
+        "Azure DevOps"
+      ]
+    },
+    {
+      "id": "rest_apis",
+      "label": "REST APIs",
+      "aliases": [
+        "cs:API",
+        "cs:APIs",
+        "cs:REST",
+        "RESTful"
+      ]
+    },
+    {
+      "id": "data_lake",
+      "label": "Data lakes / ADLS Gen2",
+      "aliases": [
+        "Azure Data Lake",
+        "ADLS Gen2",
+        "ADLS",
+        "Data Lake Storage",
+        "Azure Blob",
+        "data lake",
+        "data lakes"
+      ]
+    },
+    {
+      "id": "adf",
+      "label": "Azure Data Factory",
+      "aliases": [
+        "Azure Data Factory",
+        "cs:ADF",
+        "Data Factory"
+      ]
+    },
+    {
+      "id": "kusto",
+      "label": "Kusto / KQL / Azure Data Explorer",
+      "aliases": [
+        "Kusto",
+        "cs:KQL",
+        "Azure Data Explorer",
+        "cs:ADX"
+      ]
+    },
+    {
+      "id": "cosmos",
+      "label": "Cosmos DB",
+      "aliases": [
+        "Cosmos DB",
+        "CosmosDB",
+        "Cosmos"
+      ]
+    },
+    {
+      "id": "snowflake",
+      "label": "Snowflake",
+      "aliases": [
+        "Snowflake"
+      ]
+    },
+    {
+      "id": "streaming",
+      "label": "Streaming / event-driven",
+      "aliases": [
+        "streaming",
+        "event-driven",
+        "event driven",
+        "Event Hubs",
+        "Kinesis",
+        "real-time data",
+        "real time data"
+      ]
+    },
+    {
+      "id": "kafka",
+      "label": "Kafka",
+      "aliases": [
+        "Kafka",
+        "Confluent"
+      ]
+    },
+    {
+      "id": "data_security",
+      "label": "Data security / privacy / compliance",
+      "aliases": [
+        "data security",
+        "database security",
+        "data privacy",
+        "GDPR",
+        "HIPAA",
+        "access control"
+      ]
+    },
+    {
+      "id": "testing",
+      "label": "Automated testing",
+      "aliases": [
+        "automated testing",
+        "data quality testing",
+        "pipeline testing",
+        "validation tests",
+        "unit testing",
+        "unit tests"
+      ]
+    },
+    {
+      "id": "gcp",
+      "label": "GCP / BigQuery",
+      "aliases": [
+        "cs:GCP",
+        "Google Cloud",
+        "BigQuery"
+      ]
+    },
+    {
+      "id": "iac",
+      "label": "Infrastructure as code",
+      "aliases": [
+        "infrastructure as code",
+        "cs:IaC",
+        "Bicep",
+        "ARM templates"
+      ]
+    },
+    {
+      "id": "delta_lake",
+      "label": "Delta Lake",
+      "aliases": [
+        "Delta Lake",
+        "Delta tables"
+      ]
+    },
+    {
+      "id": "agile",
+      "label": "Agile / Scrum",
+      "aliases": [
+        "Agile",
+        "Scrum",
+        "Kanban"
+      ]
+    },
+    {
+      "id": "tableau",
+      "label": "Tableau",
+      "aliases": [
+        "Tableau"
+      ]
+    },
+    {
+      "id": "orchestration",
+      "label": "Data orchestration",
+      "aliases": [
+        "data orchestration",
+        "pipeline orchestration",
+        "workflow scheduler",
+        "orchestration",
+        "Airflow"
+      ]
+    },
+    {
+      "id": "ssis",
+      "label": "SSIS",
+      "aliases": [
+        "SSIS"
+      ]
+    },
+    {
+      "id": "terraform",
+      "label": "Terraform",
+      "aliases": [
+        "Terraform"
+      ]
+    },
+    {
+      "id": "entra",
+      "label": "Entra ID / RBAC",
+      "aliases": [
+        "Entra ID",
+        "Entra",
+        "cs:RBAC",
+        "Azure AD",
+        "Active Directory"
+      ]
+    }
+  ]
+}

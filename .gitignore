@@ -14,6 +14,8 @@ desktop.ini
 # Personal data: the job list, your Applied/Ignore marks, and your resume-based Fit profile.
 # The repo is public, so these stay local only.
 data/
+data/descriptions/
+data/geo_cache.json
 config/profile.json
 
 # Resume copies, logs
