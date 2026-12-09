@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="dark">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Job Tracker</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Job Tracker</h1>
+      <p class="sub" id="counts">Loading…</p>
+    </div>
+    <div class="controls">
+      <input type="search" id="search" placeholder="Search title, company, location, type, source…" autocomplete="off">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-view="active" role="tab">Active <span class="badge" id="badge-active">0</span></button>
+        <button class="tab" data-view="ignored" role="tab">Ignored <span class="badge" id="badge-ignored">0</span></button>
+        <button class="tab" data-view="all" role="tab">All <span class="badge" id="badge-all">0</span></button>
+      </div>
+      <button id="refresh" class="btn" title="Reload data from disk">Refresh</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner hidden"></div>
+
+  <main>
+    <p class="view-note" id="view-note"></p>
+    <div class="table-wrap">
+      <table id="jobs">
+        <thead>
+          <tr>
+            <th data-sort="date_scanned" class="sortable">Date Scanned <span class="arrow"></span></th>
+            <th data-sort="date_posted" class="sortable" title="The date the company posted the job">Date Posted <span class="arrow"></span></th>
+            <th data-sort="title" class="sortable">Job Title <span class="arrow"></span></th>
+            <th data-sort="company" class="sortable">Company <span class="arrow"></span></th>
+            <th data-sort="location" class="sortable">Location <span class="arrow"></span></th>
+            <th data-sort="job_type" class="sortable" title="Full Time, Part Time, Contract (with length if stated), or Contract-to-hire">Type <span class="arrow"></span></th>
+            <th data-sort="salary" class="sortable">Salary Posted <span class="arrow"></span></th>
+            <th data-sort="fit" class="sortable" title="Fit score formula not decided yet (placeholder)">Fit <span class="placeholder-tag">placeholder</span> <span class="arrow"></span></th>
+            <th data-sort="applied" class="sortable center">Applied <span class="arrow"></span></th>
+            <th data-sort="ignored" class="sortable center">Ignore <span class="arrow"></span></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p id="empty" class="empty hidden"></p>
+    </div>
+  </main>
+
+  <footer>
+    <span id="save-status" class="save-status">Changes save automatically.</span>
+    <span class="muted">Fit column: formula not decided yet. It stays blank ("—") until we define it.</span>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

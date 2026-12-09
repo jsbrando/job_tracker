@@ -1,0 +1,7 @@
+{
+  "_comment": "Job tracker settings. host is fixed to 127.0.0.1 (local only).",
+  "host": "127.0.0.1",
+  "port": 8765,
+  "open_browser": true,
+  "browser": "brave"
+}

@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.pyc
+
+# Atomic-write temp files and locks
+*.tmp
+*.lock
+
+# OS clutter
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Personal data: the job list, your Applied/Ignore marks, and your resume-based Fit profile.
+# The repo is public, so these stay local only.
+data/
+config/profile.json
+
+# Resume copies, logs
+*.docx
+*.doc
+*.pdf
+*.log
+logs/
