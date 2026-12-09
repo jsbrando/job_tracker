@@ -4,7 +4,7 @@
   const state = {
     jobs: [],
     marks: {},
-    view: "active",      // active | ignored | all
+    view: "active",      // active | applied | ignored | all
     search: "",
     // sortKey null = the default multi-key order (DEFAULT_ORDER). A clicked column header
     // becomes the primary key; the default keys then act as tie-breakers.
@@ -258,34 +258,44 @@
     return el;
   }
 
+  // ------------------------------------------------------------ views
+  // Active: not applied and not ignored. Applied: applied and not ignored.
+  // Ignored: ignored, whether or not applied. All: every job.
+  function inView(job, view) {
+    const m = markFor(job.id);
+    if (view === "active") return !m.applied && !m.ignored;
+    if (view === "applied") return m.applied && !m.ignored;
+    if (view === "ignored") return m.ignored;
+    return true;
+  }
+
   // ------------------------------------------------------------ render
   function render() {
     const total = state.jobs.length;
     const ignoredCount = state.jobs.filter((j) => markFor(j.id).ignored).length;
-    const activeCount = total - ignoredCount;
+    // Active: neither applied nor ignored. Applied: applied and not ignored.
+    const activeCount = state.jobs.filter((j) => inView(j, "active")).length;
+    const appliedViewCount = state.jobs.filter((j) => inView(j, "applied")).length;
     const appliedCount = state.jobs.filter((j) => markFor(j.id).applied).length;
 
     $("#badge-active").textContent = activeCount;
+    $("#badge-applied").textContent = appliedViewCount;
     $("#badge-ignored").textContent = ignoredCount;
     $("#badge-all").textContent = total;
 
-    let list = state.jobs.filter((j) => {
-      const ig = markFor(j.id).ignored;
-      if (state.view === "active") return !ig;
-      if (state.view === "ignored") return ig;
-      return true;
-    });
+    let list = state.jobs.filter((j) => inView(j, state.view));
     list = list.filter(matchesSearch);
     list.sort(compare);
 
-    const viewLabel = state.view === "active" ? "active" : state.view === "ignored" ? "ignored" : "total";
+    const viewLabel = { active: "active", applied: "applied", ignored: "ignored" }[state.view] || "total";
     $("#counts").textContent =
       `${total} tracked · ${activeCount} active · ${ignoredCount} ignored · ${appliedCount} applied` +
       `  —  showing ${list.length} ${viewLabel}`;
 
     const notes = {
-      active: "Active jobs. Check Ignore to hide a job; it moves to the Ignored list and won't be added again by future scans.",
-      ignored: "Ignored jobs. Uncheck Ignore to move a job back to the Active list.",
+      active: "Active jobs: not applied and not ignored. Check Applied to move a job to the Applied list. Check Ignore to hide a job; it moves to the Ignored list and won't be added again by future scans.",
+      applied: "Jobs you applied to (not ignored). Uncheck Applied to move a job back to the Active list.",
+      ignored: "Ignored jobs, whether or not you applied. Uncheck Ignore to move a job back to Active, or to Applied if it is marked applied.",
       all: "All jobs, including ignored ones (ignored rows are shaded).",
     };
     $("#view-note").textContent = notes[state.view];
@@ -336,6 +346,7 @@
       if (state.jobs.length === 0) emptyEl.textContent = "No jobs yet. The daily scan will add jobs here.";
       else if (state.search) emptyEl.textContent = "No jobs match your search in this view.";
       else if (state.view === "ignored") emptyEl.textContent = "No ignored jobs.";
+      else if (state.view === "applied") emptyEl.textContent = "No applied jobs.";
       else emptyEl.textContent = "No active jobs.";
     } else {
       emptyEl.classList.add("hidden");

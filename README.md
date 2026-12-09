@@ -40,8 +40,15 @@ Columns: **Date Scanned | Date Posted | Job Title | Company | Location | Type | 
 - **Applied**: check when you actually submitted an application.
 - **Ignore**: check to hide the job from the Active list. It moves to the **Ignored** list
   (the *Ignored* tab) and future scans will never add it again. Uncheck it there to bring it back.
-- The **All** tab shows everything, with ignored rows shaded.
-- **Default order** (on load, and in the Active, Ignored and All views):
+- **View tabs: Active | Applied | Ignored | All**, each with a count badge:
+  - **Active**: jobs that are not applied and not ignored. Checking **Applied** on a job moves it out
+    of Active right away, into the Applied list.
+  - **Applied**: jobs that are applied and not ignored. Unchecking **Applied** there moves the job
+    back to Active.
+  - **Ignored**: ignored jobs, whether or not they were applied. Unchecking **Ignore** moves the job
+    back to Active, or to Applied if it is marked applied.
+  - **All**: every job, with ignored rows shaded.
+- **Default order** (on load, and in every view):
   1. Date Scanned, newest first
   2. Fit %, highest first
   3. Salary, highest first, using the top of the posted range converted to hourly (annual ÷ 2,080)
