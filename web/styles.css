@@ -265,3 +265,10 @@ footer {
 }
 .save-status.ok { color: var(--ok); }
 .save-status.err { color: var(--danger); }
+
+/* Sort controls */
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn:disabled:hover { background: var(--panel-2); }
+.sort-note { margin: -6px 0 10px; color: var(--muted); font-size: 12.5px; }
+th.sortable .arrow { margin-left: 3px; }
+th.sort-tiebreak .arrow { color: var(--muted); font-size: 10px; opacity: 0.85; }

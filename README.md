@@ -41,7 +41,19 @@ Columns: **Date Scanned | Date Posted | Job Title | Company | Location | Type | 
 - **Ignore**: check to hide the job from the Active list. It moves to the **Ignored** list
   (the *Ignored* tab) and future scans will never add it again. Uncheck it there to bring it back.
 - The **All** tab shows everything, with ignored rows shaded.
-- Click any column header to sort; click again to reverse.
+- **Default order** (on load, and in the Active, Ignored and All views):
+  1. Date Scanned, newest first
+  2. Fit %, highest first
+  3. Salary, highest first, using the top of the posted range converted to hourly (annual ÷ 2,080)
+  4. Date Posted, newest first
+
+  Jobs with a missing value for a key go last for that key.
+- Click any column header to make it the main sort; click it again to reverse. The default keys
+  (except the one you clicked) stay as tie-breakers, in their default directions. Small numbered
+  arrows in the headers (▼2, ▼3, ▼4) show the tie-breakers, and the line above the table spells out
+  the current order.
+- **Reset sort** (next to Refresh) returns to the default order. It is greyed out while the default
+  order is already in use.
 - The search box filters on title, company, location, type, salary, source and dates.
 - The line under the title shows counts: tracked, active, ignored, applied, and how many are shown.
 - Checkbox changes save right away to `data/state.json`.

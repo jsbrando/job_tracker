@@ -6,7 +6,9 @@
     marks: {},
     view: "active",      // active | ignored | all
     search: "",
-    sortKey: "date_scanned",
+    // sortKey null = the default multi-key order (DEFAULT_ORDER). A clicked column header
+    // becomes the primary key; the default keys then act as tie-breakers.
+    sortKey: null,
     sortDir: "desc",
     openFit: new Set(),   // job ids whose Fit breakdown is pinned open
   };
@@ -32,13 +34,27 @@
     }
   }
 
+  const HOURS_PER_YEAR = 2080;   // same as Jason's pay chart and fit.pay.hours_per_year in config.json
+
+  // Normalized hourly pay at the TOP of the posted range (annual / 2,080), or null when no
+  // pay is posted. Mirrors top_of_range_hourly() in fit.py so sorting matches the Fit pay part.
   function salarySortValue(job) {
-    // Sort by the first number found in the salary text; "Not posted" goes last.
-    const m = String(job.salary_text || "").replace(/,/g, "").match(/(\d+(\.\d+)?)\s*([kK])?/);
-    if (!m || job.salary_type === "none") return null;
-    let n = parseFloat(m[1]);
-    if (m[3]) n *= 1000;
-    return n;
+    let text = String(job.salary_text || "").trim();
+    const kind = job.salary_type;
+    if (!text || kind === "none") return null;
+    text = text.replace(/\([^)]*\)/g, " ");     // ignore "(including bonuses)", "(up to ...)"
+    const nums = [];
+    const re = /(\d[\d,]*(?:\.\d+)?)\s*([kK])?/g;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      const n = parseFloat(m[1].replace(/,/g, ""));
+      if (Number.isFinite(n)) nums.push([n, !!m[2]]);
+    }
+    if (!nums.length) return null;
+    const anyK = nums.some((x) => x[1]);
+    const vals = nums.map(([n, k]) => (k || (anyK && n < 1000 && kind !== "hourly")) ? n * 1000 : n);
+    const top = Math.max(...vals);
+    return kind === "hourly" ? top : top / HOURS_PER_YEAR;
   }
 
   // "date_found" was the old name of "date_posted"; fall back to it for older records.
@@ -174,18 +190,51 @@
     }
   }
 
-  function compare(a, b) {
-    const va = sortValue(a, state.sortKey);
-    const vb = sortValue(b, state.sortKey);
+  // Default table order: Date Scanned newest, then Fit % highest, then Salary highest
+  // (normalized hourly, top of range), then Date Posted newest. Missing values sort last.
+  const DEFAULT_ORDER = [
+    { key: "date_scanned", dir: "desc" },
+    { key: "fit", dir: "desc" },
+    { key: "salary", dir: "desc" },
+    { key: "date_posted", dir: "desc" },
+  ];
+
+  const SORT_LABELS = {
+    date_scanned: "Date Scanned", date_posted: "Date Posted", title: "Job Title", company: "Company",
+    location: "Location", job_type: "Type", salary: "Salary", fit: "Fit %", applied: "Applied", ignored: "Ignore",
+  };
+
+  function isDefaultSort() {
+    return state.sortKey === null;
+  }
+
+  // The list of (key, dir) pairs to compare by, in order.
+  function sortChain() {
+    if (isDefaultSort()) return DEFAULT_ORDER.slice();
+    return [{ key: state.sortKey, dir: state.sortDir }]
+      .concat(DEFAULT_ORDER.filter((k) => k.key !== state.sortKey));
+  }
+
+  function compareBy(a, b, key, dir) {
+    const va = sortValue(a, key);
+    const vb = sortValue(b, key);
     const aNull = va === null || va === undefined || va === "";
     const bNull = vb === null || vb === undefined || vb === "";
     if (aNull && bNull) return 0;
-    if (aNull) return 1;   // blanks always last
+    if (aNull) return 1;   // blanks always last, whichever direction
     if (bNull) return -1;
     let c;
     if (typeof va === "number" && typeof vb === "number") c = va - vb;
     else c = String(va).localeCompare(String(vb), undefined, { numeric: true, sensitivity: "base" });
-    return state.sortDir === "asc" ? c : -c;
+    return dir === "asc" ? c : -c;
+  }
+
+  function compare(a, b) {
+    for (const { key, dir } of sortChain()) {
+      const c = compareBy(a, b, key, dir);
+      if (c !== 0) return c;
+    }
+    return 0;
   }
 
   function matchesSearch(job) {
@@ -236,10 +285,39 @@
     };
     $("#view-note").textContent = notes[state.view];
 
+    // Sort status line + Reset sort button (disabled while already in the default order).
+    const chain = sortChain();
+    const label = (k) => SORT_LABELS[k.key] || k.key;
+    const dirWord = (k) => {
+      const numeric = k.key.startsWith("date") || k.key === "fit" || k.key === "salary";
+      if (numeric) {
+        if (k.key.startsWith("date")) return k.dir === "desc" ? "newest" : "oldest";
+        return k.dir === "desc" ? "highest" : "lowest";
+      }
+      if (k.key === "applied" || k.key === "ignored") return k.dir === "desc" ? "checked first" : "unchecked first";
+      return k.dir === "asc" ? "A–Z" : "Z–A";
+    };
+    const parts = chain.map((k, i) => `${label(k)} ${dirWord(k)}`);
+    $("#sort-note").textContent = (isDefaultSort() ? "Default order: " : "Sorted by: ") +
+      parts.join("  ›  ") + "   (blanks last)";
+    const resetBtn = $("#reset-sort");
+    resetBtn.disabled = isDefaultSort();
+
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === state.view));
     document.querySelectorAll("th.sortable").forEach((th) => {
       const arrow = th.querySelector(".arrow");
-      arrow.textContent = th.dataset.sort === state.sortKey ? (state.sortDir === "asc" ? "▲" : "▼") : "";
+      const chain = sortChain();
+      const idx = chain.findIndex((k) => k.key === th.dataset.sort);
+      if (idx === 0) {
+        arrow.textContent = chain[0].dir === "asc" ? "▲" : "▼";
+      } else if (idx > 0) {
+        // Tie-breaker: smaller arrow plus its position in the sort chain.
+        arrow.textContent = (chain[idx].dir === "asc" ? "▲" : "▼") + (idx + 1);
+      } else {
+        arrow.textContent = "";
+      }
+      th.classList.toggle("sort-primary", idx === 0);
+      th.classList.toggle("sort-tiebreak", idx > 0);
     });
 
     rowsEl.replaceChildren();
@@ -428,12 +506,17 @@
   });
   $("#search").addEventListener("input", (e) => { state.search = e.target.value; render(); });
   $("#refresh").addEventListener("click", loadData);
+  $("#reset-sort").addEventListener("click", () => { state.sortKey = null; state.sortDir = "desc"; render(); });
   document.querySelectorAll("th.sortable").forEach((th) => {
     th.addEventListener("click", () => {
       const key = th.dataset.sort;
-      if (state.sortKey === key) {
-        state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+      const primary = sortChain()[0];
+      if (primary.key === key) {
+        // Clicking the column that is already the main sort reverses it.
+        state.sortKey = key;
+        state.sortDir = primary.dir === "asc" ? "desc" : "asc";
       } else {
+        // A new main sort column: dates, Fit and Salary start newest/highest first.
         state.sortKey = key;
         state.sortDir = (key.startsWith("date") || key === "fit" || key === "salary") ? "desc" : "asc";
       }
