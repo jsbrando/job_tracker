@@ -157,10 +157,13 @@ _REQUIRED = re.compile(
     r"who you are|you must|for this position|successful candidates|skills(?: and| &)? (?:experience|qualifications)|"
     r"technical skills|key skills|eligibility|experience(?: and| &)? qualifications|knowledge, skills|"
     r"other requirements|who is .*looking for|looking for)\b|\brequired\b|\bminimum qualifications\b|\bmust have\b")
+# A section heading that names the job's duties ("What You'll Do", "What You Will Do"). Some scrapes keep a
+# literal backslash before the apostrophe ("What You\'ll Do"). Recognising these headings also ends a
+# boilerplate section such as "About <company>" that comes before them.
 _OTHER_HEAD = re.compile(
     r"^(?:about (?:the )?(?:role|position|job|opportunity|team)|abou the role|overview|brief job overview|"
     r"role (?:description|summary|overview)|job (?:summary|description|overview)|position summary|"
-    r"(?:key |primary )?responsibilities|what you(?:'|’)?ll (?:be )?do(?:ing)?|in this role|the impact you will have|"
+    r"(?:key |primary )?responsibilities|what you(?:\\'|['’])?(?:ll| will) (?:be )?do(?:ing)?|in this role|the impact you will have|"
     r"the impact you(?:'|’)ll have|how will you create impact)\b")
 _EXCLUDE = re.compile(
     r"^(?:benefits?|perks|what we offer|why (?:join|us|work)|why [a-z0-9&.' ]{1,20}[?:]?$|about [a-z0-9&.' ]+$|"
