@@ -1,7 +1,7 @@
 """Add a batch of newly scanned jobs to data/jobs.json.
 
 Jobs already in jobs.json are skipped (dedupe), and jobs Jason marked Ignored
-are never re-added. Existing job records are not modified.
+are never re-added. Jobs without an http(s) posting link are rejected. Existing job records are not modified.
 
 Each new job is scored for Fit. Give a job a "description" (the posting text) or a
 "description_file" (path to a text file) so the skills part can be scored; the text is
@@ -58,6 +58,11 @@ def main(argv=None) -> int:
     print(f"Skipped (ignored by you):  {len(s['skipped_ignored'])}")
     for j in s["skipped_ignored"]:
         print(f"  x {j['title']} | {j['company']} ({j['id']})")
+    if s.get("rejected_no_link"):
+        print(f"Rejected (no posting link): {len(s['rejected_no_link'])}")
+        for j in s["rejected_no_link"]:
+            shown = f" url={j['url']!r}" if j.get("url") else ""
+            print(f"  ! {j['title']} | {j['company']}: rejected, no http(s) posting link{shown}")
     if s["errors"]:
         print(f"Errors:           {len(s['errors'])}")
         for e in s["errors"]:

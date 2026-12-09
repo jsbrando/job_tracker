@@ -163,12 +163,15 @@ Or from Python: `from jobstore import merge_jobs; summary = merge_jobs(list_of_j
 - also skips a job that matches an existing job's company + title, even if one has a URL and
   the other doesn't (so adding a URL to a tracked job can't create a duplicate later);
 - never re-adds a job you marked **Ignored** in `state.json`;
+- rejects any job without an http(s) posting link (empty, missing, or not starting with
+  `http://` or `https://`) and prints it under "Rejected (no posting link)". If we don't have a
+  link, the job isn't listed;
 - scores each new job's Fit. A job can carry a `"description"` (the posting text) or a
   `"description_file"` (path to a text file); it is saved in `data/descriptions/<id>.txt` and used
   for the skills part. With no description, the skills part gets a neutral score;
 - never changes existing job records or your marks;
 - fills in `date_scanned` with today (or `--scan-date`) if missing; `date_posted` stays empty if not given;
-- prints how many were added, skipped as already tracked, and skipped as ignored.
+- prints how many were added, skipped as already tracked, skipped as ignored, and rejected for having no link.
 
 ## Fit score
 

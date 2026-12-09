@@ -265,6 +265,18 @@ def normalize_job(raw: dict, scan_date: str | None = None) -> dict:
     return {"id": job.pop("id"), **job}
 
 
+def has_posting_link(url) -> bool:
+    """True when url is an http(s) link to a posting (a scheme and a host)."""
+    url = str(url or "").strip()
+    if not re.match(r"^https?://", url, re.IGNORECASE):
+        return False
+    try:
+        host = urlsplit(url).netloc
+    except ValueError:
+        return False
+    return bool(host) and "." in host
+
+
 def _ct_key(job: dict) -> str:
     c, t = _norm_text(job.get("company")), _norm_text(job.get("title"))
     return f"{c}|{t}" if (c and t) else ""
@@ -293,7 +305,8 @@ def merge_jobs(batch, scan_date: str | None = None) -> dict:
     """Add new jobs to data/jobs.json.
 
     Skips any job whose id is already in jobs.json (dedupe) and any job that
-    Jason has marked Ignored in state.json. Existing records are never changed.
+    Jason has marked Ignored in state.json. Rejects any job without an http(s) posting
+    link (reported under "rejected_no_link"). Existing records are never changed.
     A job may carry a "description" (text) or "description_file" (path to a text file).
     It is saved to data/descriptions/<id>.txt and used to score the job's Fit.
     Returns a summary dict.
@@ -313,7 +326,7 @@ def merge_jobs(batch, scan_date: str | None = None) -> dict:
         existing_ct = {_ct_key(j) for j in jobs_data["jobs"] if _ct_key(j)}
         ignored = {jid for jid, m in state["marks"].items() if m.get("ignored")}
 
-        added, skipped_existing, skipped_ignored, errors = [], [], [], []
+        added, skipped_existing, skipped_ignored, rejected_no_link, errors = [], [], [], [], []
         seen_in_batch = set()
         for i, raw in enumerate(batch):
             try:
@@ -323,6 +336,10 @@ def merge_jobs(batch, scan_date: str | None = None) -> dict:
                 continue
             jid = job["id"]
             label = {"id": jid, "title": job["title"], "company": job["company"]}
+            if not has_posting_link(job.get("url")):
+                # Jason: "If we don't have a link, we don't need it listed."
+                rejected_no_link.append({**label, "url": job.get("url", "")})
+                continue
             ct = _ct_key(job)
             if jid in ignored:
                 skipped_ignored.append(label)
@@ -343,6 +360,7 @@ def merge_jobs(batch, scan_date: str | None = None) -> dict:
         "added": added,
         "skipped_existing": skipped_existing,
         "skipped_ignored": skipped_ignored,
+        "rejected_no_link": rejected_no_link,
         "errors": errors,
         "total_jobs": len(jobs_data["jobs"]),
     }
