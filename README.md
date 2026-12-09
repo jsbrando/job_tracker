@@ -228,7 +228,7 @@ Your address and coordinates only ever live in `config/profile.json`, which is n
 - `POST /api/cover_letter/request` with `{ "job_id": "<job id>" }` signs and sends the cover-letter webhook, then marks the job `cl_status: "requested"`
 - `POST /api/cover_letter/done` with `{ "job_id": "<job id>", "path": "<full path>" }` (127.0.0.1 only) marks the letter `ready`; the path must be an existing `.docx` inside `output_dir`
 - `GET /api/cover_letter/status?job_id=<job id>` returns the job's `cl_status`, `cl_requested_at`, `cl_ready_at`, `cl_path`
-- `GET /api/cover_letter/open?job_id=<job id>` opens the saved letter with Word (only the stored path, only inside `output_dir`)
+- `GET /api/cover_letter/open?job_id=<job id>` shows the saved letter selected in its folder in Windows Explorer (only the stored path, only inside `output_dir`); if the file is gone but its folder is still there, it opens the folder
 
 Files are written atomically (temp file + replace), so a crash mid-write can't leave a
 half-written JSON file.

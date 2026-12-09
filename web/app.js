@@ -473,7 +473,7 @@
       b.disabled = true;
       cell.appendChild(b);
     } else if (info.status === "ready") {
-      cell.appendChild(mk("ready", "Open CL", () => openCoverLetter(job.id), "Open the saved Word document"));
+      cell.appendChild(mk("ready", "Open CL", () => openCoverLetter(job.id), "Show in folder"));
       const link = document.createElement("button");
       link.type = "button";
       link.className = "cl-link";

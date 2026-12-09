@@ -8,7 +8,7 @@ Serves the page from web/ and a small JSON API, all on 127.0.0.1 only.
   POST /api/cover_letter/request {job_id}        -> signs and POSTs the cover-letter webhook
   POST /api/cover_letter/done {job_id, path}     -> the routine reports the finished .docx (127.0.0.1 only)
   GET  /api/cover_letter/status?job_id=          -> the job's cover-letter state
-  GET  /api/cover_letter/open?job_id=            -> opens the saved .docx on this PC
+  GET  /api/cover_letter/open?job_id=            -> shows the saved .docx selected in Windows Explorer
 
 Usage:
   python server.py            start the server
@@ -233,7 +233,7 @@ class Handler(BaseHTTPRequestHandler):
                                           **{k: mark.get(k) for k in jobstore.CL_FIELDS}})
 
     def _cl_open(self, query):
-        # Opens a file on this PC, so refuse requests that come from another site.
+        # Opens Explorer on this PC, so refuse requests that come from another site.
         if self.headers.get("Sec-Fetch-Site") == "cross-site":
             return self._json(HTTPStatus.FORBIDDEN, {"error": "cross-site request refused"})
         origin = self.headers.get("Origin")
@@ -243,16 +243,20 @@ class Handler(BaseHTTPRequestHandler):
         if job_id is None:
             return
         out_dir = coverletter.load_settings().get("output_dir")
-        path = coverletter.valid_letter_path(mark.get("cl_path"), out_dir) if mark.get("cl_status") == "ready" else None
-        if path is None:
-            return self._json(HTTPStatus.NOT_FOUND, {"error": "no saved cover letter for this job (or the file moved)"})
-        if not hasattr(os, "startfile"):
-            return self._json(HTTPStatus.NOT_IMPLEMENTED, {"error": "opening files is only supported on Windows"})
+        target = (coverletter.explorer_target(mark.get("cl_path"), out_dir)
+                  if mark.get("cl_status") == "ready" else None)
+        if target is None:
+            return self._json(HTTPStatus.NOT_FOUND, {"error": "no saved cover letter for this job (or the file and folder moved)"})
+        if os.name != "nt":
+            return self._json(HTTPStatus.NOT_IMPLEMENTED, {"error": "showing files in Explorer is only supported on Windows"})
+        # Show the letter selected in its folder (or just the folder if the file is gone).
+        kind, where = target
+        args = ["explorer", "/select,", str(where)] if kind == "select" else ["explorer", str(where)]
         try:
-            os.startfile(str(path))
+            subprocess.Popen(args, close_fds=True)
         except OSError as e:
-            return self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"could not open the file: {e}"})
-        return self._json(HTTPStatus.OK, {"ok": True})
+            return self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"could not open Explorer: {e}"})
+        return self._json(HTTPStatus.OK, {"ok": True, "shown": kind})
 
 
 class Server(ThreadingHTTPServer):

@@ -152,6 +152,30 @@ def valid_letter_path(path, out_dir) -> Path | None:
     return p if p.is_file() else None
 
 
+def explorer_target(path, out_dir):
+    """What "Open CL" should show in Windows Explorer for the stored cl_path.
+
+    Returns ("select", file) when the .docx exists inside out_dir (Explorer opens the folder with
+    the file selected), ("folder", folder) when the file is gone but its folder exists and is
+    out_dir or inside it, or None when the stored path is not a .docx inside out_dir.
+    """
+    if not isinstance(path, str) or not path.strip() or not out_dir:
+        return None
+    if not path.lower().endswith(".docx"):
+        return None
+    if not inside_dir(path, out_dir):
+        return None
+    p = Path(os.path.realpath(path))
+    if p.is_file():
+        return ("select", p)
+    folder = p.parent
+    out = os.path.normcase(os.path.realpath(str(out_dir)))
+    f = os.path.normcase(str(folder))
+    if folder.is_dir() and (f == out or inside_dir(str(folder), str(out_dir))):
+        return ("folder", folder)
+    return None
+
+
 def is_stale(requested_at: str | None, now=None) -> bool:
     from datetime import datetime
     try:

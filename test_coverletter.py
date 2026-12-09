@@ -120,5 +120,28 @@ class PathTests(unittest.TestCase):
             self.assertIsNone(coverletter.valid_letter_path(str(sib / "a.docx"), str(out)))
 
 
+class ExplorerTargetTests(unittest.TestCase):
+    def test_select_folder_and_refuse(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "Resumes"
+            out.mkdir()
+            good = out / "letter.docx"
+            good.write_bytes(b"x")
+            self.assertEqual(coverletter.explorer_target(str(good), str(out)),
+                             ("select", Path(os.path.realpath(good))))
+            # file gone, folder still there -> open the folder
+            gone = out / "gone.docx"
+            self.assertEqual(coverletter.explorer_target(str(gone), str(out)),
+                             ("folder", Path(os.path.realpath(out))))
+            # file gone and its subfolder gone -> nothing to show
+            self.assertIsNone(coverletter.explorer_target(str(out / "old" / "x.docx"), str(out)))
+            # outside the output folder -> refused, even if it exists
+            other = Path(tmp) / "elsewhere.docx"
+            other.write_bytes(b"x")
+            self.assertIsNone(coverletter.explorer_target(str(other), str(out)))
+            self.assertIsNone(coverletter.explorer_target(str(out / ".." / "elsewhere.docx"), str(out)))
+            self.assertIsNone(coverletter.explorer_target(None, str(out)))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
