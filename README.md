@@ -202,8 +202,12 @@ Open `config/profile.json` and add a line under `skill_ratings`:
 
 ```json
 "snowflake": 2.5,
-"Terraform": 3
+"unity_catalog": 1.75
 ```
+
+A few skills were folded together so a posting isn't counted twice: Kafka is part of
+**Streaming / event-driven**, and Terraform is part of **Infrastructure as code**. Rate those by the
+combined skill's id (`streaming`, `iac`).
 
 The key is a skill id from `config/skills.json`, or just a skill name (the name is then used as the match
 word; add more words under `skill_aliases` if you like). Then recompute everything:

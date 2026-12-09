@@ -308,7 +308,8 @@
       "id": "snowflake",
       "label": "Snowflake",
       "aliases": [
-        "Snowflake"
+        "Snowflake",
+        "Snowpark"
       ]
     },
     {
@@ -321,15 +322,11 @@
         "Event Hubs",
         "Kinesis",
         "real-time data",
-        "real time data"
-      ]
-    },
-    {
-      "id": "kafka",
-      "label": "Kafka",
-      "aliases": [
+        "real time data",
         "Kafka",
-        "Confluent"
+        "Confluent",
+        "Stream Analytics",
+        "Spark Structured Streaming"
       ]
     },
     {
@@ -341,7 +338,8 @@
         "data privacy",
         "GDPR",
         "HIPAA",
-        "access control"
+        "access control",
+        "privacy"
       ]
     },
     {
@@ -353,7 +351,14 @@
         "pipeline testing",
         "validation tests",
         "unit testing",
-        "unit tests"
+        "unit tests",
+        "pytest",
+        "unit test",
+        "integration testing",
+        "integration tests",
+        "test automation",
+        "validation test",
+        "regression testing"
       ]
     },
     {
@@ -362,7 +367,8 @@
       "aliases": [
         "cs:GCP",
         "Google Cloud",
-        "BigQuery"
+        "BigQuery",
+        "Google Cloud Platform"
       ]
     },
     {
@@ -372,7 +378,8 @@
         "infrastructure as code",
         "cs:IaC",
         "Bicep",
-        "ARM templates"
+        "ARM templates",
+        "Terraform"
       ]
     },
     {
@@ -380,7 +387,9 @@
       "label": "Delta Lake",
       "aliases": [
         "Delta Lake",
-        "Delta tables"
+        "Delta tables",
+        "Delta Live Tables",
+        "DLT pipelines"
       ]
     },
     {
@@ -389,7 +398,11 @@
       "aliases": [
         "Agile",
         "Scrum",
-        "Kanban"
+        "Kanban",
+        "sprint",
+        "sprint planning",
+        "sprint ceremonies",
+        "Scrum Master"
       ]
     },
     {
@@ -407,7 +420,12 @@
         "pipeline orchestration",
         "workflow scheduler",
         "orchestration",
-        "Airflow"
+        "Airflow",
+        "SQL Agent",
+        "ActiveBatch",
+        "workflow scheduling",
+        "job scheduling",
+        "scheduled jobs"
       ]
     },
     {
@@ -418,13 +436,6 @@
       ]
     },
     {
-      "id": "terraform",
-      "label": "Terraform",
-      "aliases": [
-        "Terraform"
-      ]
-    },
-    {
       "id": "entra",
       "label": "Entra ID / RBAC",
       "aliases": [
@@ -432,7 +443,276 @@
         "Entra",
         "cs:RBAC",
         "Azure AD",
-        "Active Directory"
+        "Active Directory",
+        "service principals",
+        "managed identities",
+        "cs:IAM"
+      ]
+    },
+    {
+      "id": "onelake",
+      "label": "OneLake",
+      "aliases": [
+        "OneLake"
+      ]
+    },
+    {
+      "id": "production_support",
+      "label": "Production support / incident / RCA",
+      "aliases": [
+        "production support",
+        "production issues",
+        "incident response",
+        "incident management",
+        "incident commander",
+        "cs:RCA",
+        "root cause analysis",
+        "root-cause analysis",
+        "root cause",
+        "runbooks",
+        "on-call",
+        "on call"
+      ]
+    },
+    {
+      "id": "cost_optimization",
+      "label": "Cost optimization / FinOps",
+      "aliases": [
+        "cost optimization",
+        "cost optimisation",
+        "cost efficiency",
+        "cost-efficient",
+        "cost management",
+        "compute costs",
+        "compute cost",
+        "FinOps",
+        "chargeback"
+      ]
+    },
+    {
+      "id": "unity_catalog",
+      "label": "Unity Catalog",
+      "aliases": [
+        "Unity Catalog"
+      ]
+    },
+    {
+      "id": "other_databases",
+      "label": "Other databases (PostgreSQL, Oracle, NoSQL...)",
+      "aliases": [
+        "PostgreSQL",
+        "Postgres",
+        "MySQL",
+        "PL/SQL",
+        "NoSQL",
+        "Teradata",
+        "Netezza",
+        "MongoDB",
+        "Oracle database",
+        "Oracle DB",
+        "Oracle SQL",
+        "Exadata"
+      ]
+    },
+    {
+      "id": "azure_sql",
+      "label": "Azure SQL Database / Managed Instance",
+      "aliases": [
+        "Azure SQL"
+      ]
+    },
+    {
+      "id": "data_mesh",
+      "label": "Data mesh / data products",
+      "aliases": [
+        "data mesh",
+        "data product",
+        "data products",
+        "data product thinking"
+      ]
+    },
+    {
+      "id": "key_vault",
+      "label": "Azure Key Vault / secrets",
+      "aliases": [
+        "Key Vault",
+        "secrets management"
+      ]
+    },
+    {
+      "id": "dataops",
+      "label": "DataOps / DevSecOps / MLOps",
+      "aliases": [
+        "DataOps",
+        "DevSecOps",
+        "MLOps"
+      ]
+    },
+    {
+      "id": "cdc",
+      "label": "CDC / incremental loading",
+      "aliases": [
+        "change data capture",
+        "cs:CDC",
+        "incremental load",
+        "incremental loads",
+        "incremental loading",
+        "watermarking"
+      ]
+    },
+    {
+      "id": "semi_structured",
+      "label": "Semi-structured formats (JSON, XML, Parquet, Avro)",
+      "aliases": [
+        "cs:JSON",
+        "cs:XML",
+        "Parquet",
+        "Avro"
+      ]
+    },
+    {
+      "id": "hadoop",
+      "label": "Hadoop ecosystem",
+      "aliases": [
+        "Hadoop",
+        "HDFS",
+        "cs:Hive",
+        "HDInsight",
+        "Cloudera",
+        "Hortonworks"
+      ]
+    },
+    {
+      "id": "fabric_rti",
+      "label": "Fabric Real-Time Intelligence / Eventstreams",
+      "aliases": [
+        "Real-Time Intelligence",
+        "Eventstreams",
+        "Eventstream",
+        "KQL database",
+        "KQL databases"
+      ]
+    },
+    {
+      "id": "azure_functions",
+      "label": "Azure Functions",
+      "aliases": [
+        "Azure Functions"
+      ]
+    },
+    {
+      "id": "stakeholder_mgmt",
+      "label": "Stakeholder management",
+      "aliases": [
+        "stakeholder"
+      ]
+    },
+    {
+      "id": "risk_mgmt",
+      "label": "Risk & issue management",
+      "aliases": [
+        "risk management",
+        "risk mitigation",
+        "issue management",
+        "RAID log",
+        "RAID logs",
+        "issue logs",
+        "issue log"
+      ]
+    },
+    {
+      "id": "schedule_mgmt",
+      "label": "Schedule / milestone management",
+      "aliases": [
+        "project schedule",
+        "schedule management",
+        "milestone",
+        "committed timelines",
+        "project timeline",
+        "project timelines"
+      ]
+    },
+    {
+      "id": "cross_functional",
+      "label": "Cross-functional coordination",
+      "aliases": [
+        "cross-functional",
+        "cross functional",
+        "cross-team",
+        "cross team",
+        "cross-departmental"
+      ]
+    },
+    {
+      "id": "exec_reporting",
+      "label": "Executive / status reporting",
+      "aliases": [
+        "status report",
+        "status reports",
+        "status reporting",
+        "status updates",
+        "executive reporting",
+        "executive communication",
+        "executive audiences",
+        "steering committee"
+      ]
+    },
+    {
+      "id": "roadmap",
+      "label": "Roadmap / backlog / prioritization",
+      "aliases": [
+        "roadmap",
+        "roadmaps",
+        "backlog",
+        "backlogs",
+        "backlog grooming",
+        "prioritization",
+        "prioritisation"
+      ]
+    },
+    {
+      "id": "pm_tools",
+      "label": "PM tools (Jira, Azure Boards, MS Project...)",
+      "aliases": [
+        "Jira",
+        "Azure Boards",
+        "MS Project",
+        "Microsoft Project",
+        "Smartsheet",
+        "Planview"
+      ]
+    },
+    {
+      "id": "budgeting",
+      "label": "Budgeting / financial management",
+      "aliases": [
+        "project budget",
+        "budget management",
+        "budgeting",
+        "financial oversight",
+        "CapEx",
+        "OpEx"
+      ]
+    },
+    {
+      "id": "requirements",
+      "label": "Requirements gathering / analysis",
+      "aliases": [
+        "requirements gathering",
+        "requirement gathering",
+        "gather requirements",
+        "business requirements",
+        "technical requirements",
+        "data requirements",
+        "reporting requirements",
+        "requirements analysis",
+        "translate requirements",
+        "translating requirements",
+        "ambiguous requirements",
+        "high-level requirements",
+        "source-to-target and business requirements",
+        "cs:BRD",
+        "capture requirements"
       ]
     }
   ]
