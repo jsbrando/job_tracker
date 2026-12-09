@@ -363,3 +363,38 @@ def set_mark(job_id: str, applied=None, ignored=None) -> dict:
         state["marks"][job_id] = mark
         save_state(state)
     return mark
+
+
+CL_FIELDS = ("cl_status", "cl_requested_at", "cl_ready_at", "cl_path")
+
+
+def set_cl(job_id: str, **fields) -> dict:
+    """Update the cover-letter fields of one job's entry in state.json.
+
+    Allowed fields: cl_status ("requested" | "ready"), cl_requested_at, cl_ready_at, cl_path.
+    A value of None removes the field. Applied/Ignore marks are left alone.
+    """
+    if not isinstance(job_id, str) or not job_id:
+        raise ValueError("missing job id")
+    bad = [k for k in fields if k not in CL_FIELDS]
+    if bad:
+        raise ValueError("unknown field: " + ", ".join(bad))
+    with _lock:
+        state = load_state()
+        mark = dict(state["marks"].get(job_id) or {"applied": False, "ignored": False,
+                                                    "updated_at": now_iso()})
+        for k, v in fields.items():
+            if v is None:
+                mark.pop(k, None)
+            else:
+                mark[k] = v
+        state["marks"][job_id] = mark
+        save_state(state)
+    return mark
+
+
+def find_job(job_id: str):
+    for job in load_jobs().get("jobs", []):
+        if job.get("id") == job_id:
+            return job
+    return None

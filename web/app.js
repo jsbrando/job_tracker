@@ -11,7 +11,12 @@
     sortKey: null,
     sortDir: "desc",
     openFit: new Set(),   // job ids whose Fit breakdown is pinned open
+    clError: {},          // job id -> last cover-letter error message
+    clBusy: new Set(),    // job ids with a request being sent right now
   };
+  const CL_POLL_MS = 10 * 1000;
+  const CL_STALE_MS = 5 * 60 * 1000;
+  const clTimers = new Map();   // job id -> { poll: intervalId, stale: timeoutId }
 
   const $ = (sel) => document.querySelector(sel);
   const rowsEl = $("#rows");
@@ -101,7 +106,7 @@
     tr.className = "breakdown-row";
     tr.dataset.for = job.id;
     const cell = document.createElement("td");
-    cell.colSpan = 10;
+    cell.colSpan = 11;
     const box = document.createElement("div");
     box.className = "breakdown";
     const head = document.createElement("div");
@@ -437,7 +442,132 @@
 
     tr.appendChild(checkboxCell(job.id, "applied", m.applied, "Applied"));
     tr.appendChild(checkboxCell(job.id, "ignored", m.ignored, "Ignore"));
+    tr.appendChild(coverLetterCell(job));
     return tr;
+  }
+
+  // ------------------------------------------------------------ Cover letter
+  // States: none -> "Generate CL"; requested -> "Writing…" (polls every 10 s for up to 5 min);
+  // requested but older than 5 min -> "Retry"; ready -> "Open CL" + a small "Regenerate" link.
+  function clInfo(id) {
+    const m = state.marks[id] || {};
+    const requestedMs = m.cl_requested_at ? Date.parse(m.cl_requested_at) : NaN;
+    const stale = m.cl_status === "requested" && !(Date.now() - requestedMs < CL_STALE_MS);
+    return { status: m.cl_status || "", stale, requestedMs };
+  }
+
+  function coverLetterCell(job) {
+    const cell = td(null, "cl-cell nowrap");
+    const info = clInfo(job.id);
+    const mk = (cls, text, handler, title) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "cl-btn " + cls;
+      b.textContent = text;
+      if (title) b.title = title;
+      if (handler) b.addEventListener("click", handler);
+      return b;
+    };
+    if (state.clBusy.has(job.id)) {
+      const b = mk("writing", "Sending…");
+      b.disabled = true;
+      cell.appendChild(b);
+    } else if (info.status === "ready") {
+      cell.appendChild(mk("ready", "Open CL", () => openCoverLetter(job.id), "Open the saved Word document"));
+      const link = document.createElement("button");
+      link.type = "button";
+      link.className = "cl-link";
+      link.textContent = "Regenerate";
+      link.title = "Write a new cover letter for this job";
+      link.addEventListener("click", () => {
+        if (window.confirm(`Write a new cover letter for ${job.title} at ${job.company}?\nThis creates another file.`)) {
+          requestCoverLetter(job);
+        }
+      });
+      cell.appendChild(link);
+    } else if (info.status === "requested" && !info.stale) {
+      const b = mk("writing", "Writing…", null, "The cover letter is being written. This page checks every 10 seconds.");
+      b.disabled = true;
+      cell.appendChild(b);
+      watchCoverLetter(job.id, info.requestedMs);
+    } else if (info.status === "requested") {
+      cell.appendChild(mk("retry", "Retry", () => requestCoverLetter(job),
+        "No letter arrived within 5 minutes. Click to send the request again."));
+    } else {
+      cell.appendChild(mk("", "Generate CL", () => requestCoverLetter(job), "Write a cover letter for this job"));
+    }
+    if (state.clError[job.id]) {
+      const err = document.createElement("div");
+      err.className = "cl-error";
+      err.textContent = state.clError[job.id];
+      cell.appendChild(err);
+    }
+    return cell;
+  }
+
+  function stopWatching(id) {
+    const t = clTimers.get(id);
+    if (t) { clearInterval(t.poll); clearTimeout(t.stale); clTimers.delete(id); }
+  }
+
+  // Poll one job's status every 10 s until it is ready, or until 5 minutes after the request.
+  function watchCoverLetter(id, requestedMs) {
+    if (clTimers.has(id)) return;
+    const remaining = Math.max(0, CL_STALE_MS - (Date.now() - requestedMs));
+    const poll = setInterval(async () => {
+      try {
+        const res = await fetch("/api/cover_letter/status?job_id=" + encodeURIComponent(id), { cache: "no-store" });
+        const data = await res.json();
+        if (!res.ok) return;
+        const m = state.marks[id] || (state.marks[id] = {});
+        for (const k of ["cl_status", "cl_requested_at", "cl_ready_at", "cl_path"]) {
+          if (data[k] === null || data[k] === undefined) delete m[k]; else m[k] = data[k];
+        }
+        if (data.cl_status === "ready") { stopWatching(id); render(); }
+      } catch (e) { /* server briefly busy; try again next tick */ }
+    }, CL_POLL_MS);
+    const stale = setTimeout(() => { stopWatching(id); render(); }, remaining + 200);
+    clTimers.set(id, { poll, stale });
+  }
+
+  async function requestCoverLetter(job) {
+    const id = job.id;
+    stopWatching(id);
+    state.clBusy.add(id);
+    delete state.clError[id];
+    render();
+    try {
+      const res = await fetch("/api/cover_letter/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ job_id: id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || `server returned ${res.status}`);
+      const m = state.marks[id] || (state.marks[id] = { applied: false, ignored: false });
+      m.cl_status = "requested";
+      m.cl_requested_at = data.cl_requested_at;
+      delete m.cl_ready_at; delete m.cl_path;
+      setSaveStatus("Cover letter requested for " + job.company + " at " + new Date().toLocaleTimeString(), "ok");
+    } catch (e) {
+      state.clError[id] = "Request failed: " + e.message;
+      setSaveStatus("Cover letter request failed: " + e.message, "err");
+    } finally {
+      state.clBusy.delete(id);
+      render();
+    }
+  }
+
+  async function openCoverLetter(id) {
+    delete state.clError[id];
+    try {
+      const res = await fetch("/api/cover_letter/open?job_id=" + encodeURIComponent(id), { cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `server returned ${res.status}`);
+    } catch (e) {
+      state.clError[id] = "Could not open: " + e.message;
+      render();
+    }
   }
 
   function checkboxCell(id, field, checked, label) {

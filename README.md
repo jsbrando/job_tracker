@@ -225,6 +225,62 @@ Your address and coordinates only ever live in `config/profile.json`, which is n
 - `GET /api/data` returns `{ "jobs": [...], "state": { "marks": {...} }, "config": {...} }`
 - `POST /api/state` with `{ "id": "<job id>", "applied": true|false, "ignored": true|false }`
 - `GET /api/health` returns `{ "ok": true, "app": "job-tracker" }`
+- `POST /api/cover_letter/request` with `{ "job_id": "<job id>" }` signs and sends the cover-letter webhook, then marks the job `cl_status: "requested"`
+- `POST /api/cover_letter/done` with `{ "job_id": "<job id>", "path": "<full path>" }` (127.0.0.1 only) marks the letter `ready`; the path must be an existing `.docx` inside `output_dir`
+- `GET /api/cover_letter/status?job_id=<job id>` returns the job's `cl_status`, `cl_requested_at`, `cl_ready_at`, `cl_path`
+- `GET /api/cover_letter/open?job_id=<job id>` opens the saved letter with Word (only the stored path, only inside `output_dir`)
 
 Files are written atomically (temp file + replace), so a crash mid-write can't leave a
 half-written JSON file.
+
+## Cover letters
+
+The last column, **Cover Letter**, has a **Generate CL** button on every row (Active and Ignored views).
+Clicking it sends a signed request to a private webhook, which starts a Grok Bot routine run that writes
+the letter. The button then shows **Writing…** and the page checks every 10 seconds for up to 5 minutes.
+When the letter is ready it turns into **Open CL** (plus a small **Regenerate** link that asks first). If
+nothing arrives in 5 minutes it shows **Retry**.
+
+### Private settings (not in git)
+
+- `config/profile.json` has a `cover_letters` section with `webhook_url`, `output_dir`, `words` and `tone`.
+  The webhook URL is private, so it is **only** in `profile.json`, never in code or this README.
+- `config/webhook_secret.txt` holds the signing secret (64 hex characters, no newline). It is in `.gitignore`.
+  Never print it, log it, copy it anywhere or commit it.
+
+### What the page and server send
+
+`POST /api/cover_letter/request` sends `{"job_id", "title", "company", "requested_at"}` as JSON with
+`Content-Type: application/json` and the header
+`X-Tracker-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">`, keyed with the secret text.
+The request times out after 15 seconds. State is saved in `data/state.json` under the job as `cl_status`
+(`requested` or `ready`), `cl_requested_at`, `cl_ready_at` and `cl_path`.
+
+### What the routine run does (steps to follow)
+
+1. Read the request's `job_id`, `title` and `company`. Find the full posting in the tracker data (`data/jobs.json`
+   and `data/descriptions/<job id>.txt`), the job's Fit breakdown, and the resume, LinkedIn and recommendations
+   profile. Write the letter to `cover_letters.words` words (default 250-350) in `cover_letters.tone`
+   (default friendly-professional), signed with Jason's name.
+2. Write the `.docx` **on the box** with `python-docx`.
+3. Name it `YYYY-MM-DD Brandolini - <Company> - <Title>.docx`. Remove characters Windows does not allow
+   (`< > : " / \ | ? *` and control characters), collapse repeated spaces, and trim the name to 150 characters
+   (keep the `.docx`).
+4. Copy it to the PC with `CopyFromBox` into the PC user's profile folder first (the start of `output_dir`, `C:\Users\<user>\`). A direct copy into the OneDrive folder
+   is not allowed.
+5. On the PC, move it from the profile folder into `cover_letters.output_dir`
+   (set in `profile.json`), so no temp copy is left behind.
+6. Still on the PC, tell the tracker it is ready. Use the job's `job_id` and the **full path** of the moved file:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8766/api/cover_letter/done -ContentType 'application/json' -Body (@{ job_id = '<job id>'; path = '<output_dir>\2026-12-09 Brandolini - Company - Title.docx' } | ConvertTo-Json)
+```
+
+   The server only accepts this from 127.0.0.1 and only for an existing `.docx` inside `output_dir`. If the
+   tracker is on another port, use the port shown when it started. On success it answers
+   `{"ok": true, "cl_status": "ready", ...}` and the button turns into **Open CL**.
+
+### Tests
+
+`python test_coverletter.py` checks the signing, the signed POST (against a throwaway local receiver and a
+dummy secret) and the path rules. It never touches the real secret or webhook.

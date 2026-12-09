@@ -5,6 +5,10 @@ Serves the page from web/ and a small JSON API, all on 127.0.0.1 only.
   GET  /api/data      -> {"jobs": [...], "state": {...}, "config": {...}}
   POST /api/state     -> body {"id": "<job id>", "applied": bool?, "ignored": bool?}
   GET  /api/health    -> {"ok": true, "app": "job-tracker"}
+  POST /api/cover_letter/request {job_id}        -> signs and POSTs the cover-letter webhook
+  POST /api/cover_letter/done {job_id, path}     -> the routine reports the finished .docx (127.0.0.1 only)
+  GET  /api/cover_letter/status?job_id=          -> the job's cover-letter state
+  GET  /api/cover_letter/open?job_id=            -> opens the saved .docx on this PC
 
 Usage:
   python server.py            start the server
@@ -25,8 +29,9 @@ import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
+import coverletter
 import jobstore
 
 WEB_DIR = jobstore.BASE_DIR / "web"
@@ -98,6 +103,10 @@ class Handler(BaseHTTPRequestHandler):
             })
         if path == "/api/health":
             return self._json(HTTPStatus.OK, {"ok": True, "app": APP_NAME})
+        if path == "/api/cover_letter/status":
+            return self._cl_status(urlsplit(self.path).query)
+        if path == "/api/cover_letter/open":
+            return self._cl_open(urlsplit(self.path).query)
         if path == "/favicon.ico":
             return self._send(HTTPStatus.NO_CONTENT, b"", "image/x-icon")
         return self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
@@ -107,7 +116,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._local_host_ok():
             return self._json(HTTPStatus.FORBIDDEN, {"error": "localhost only"})
         path = urlsplit(self.path).path
-        if path != "/api/state":
+        if path not in ("/api/state", "/api/cover_letter/request", "/api/cover_letter/done"):
             return self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
         # Only accept JSON from this same page (a form on another site can't send JSON).
@@ -133,6 +142,11 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(payload, dict):
             return self._json(HTTPStatus.BAD_REQUEST, {"error": "body must be an object"})
 
+        if path == "/api/cover_letter/request":
+            return self._cl_request(payload)
+        if path == "/api/cover_letter/done":
+            return self._cl_done(payload)
+
         job_id = payload.get("id")
         applied = payload.get("applied")
         ignored = payload.get("ignored")
@@ -149,6 +163,96 @@ class Handler(BaseHTTPRequestHandler):
         except (OSError, ValueError) as e:
             return self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(e)})
         return self._json(HTTPStatus.OK, {"ok": True, "id": job_id, "mark": mark})
+
+    # ---------------------------------------------------------- cover letters
+    def _cl_job_id(self, value):
+        if not isinstance(value, str) or not value:
+            self._json(HTTPStatus.BAD_REQUEST, {"error": "missing job_id"})
+            return None
+        return value
+
+    def _cl_request(self, payload):
+        job_id = self._cl_job_id(payload.get("job_id"))
+        if job_id is None:
+            return
+        try:
+            job = jobstore.find_job(job_id)
+        except (OSError, ValueError) as e:
+            return self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"could not read jobs: {e}"})
+        if job is None:
+            return self._json(HTTPStatus.NOT_FOUND, {"error": "unknown job_id"})
+        requested_at = jobstore.now_iso()
+        try:
+            status = coverletter.send_webhook(job, requested_at)
+        except coverletter.CoverLetterError as e:
+            return self._json(HTTPStatus.BAD_GATEWAY, {"ok": False, "error": str(e)})
+        try:
+            jobstore.set_cl(job_id, cl_status="requested", cl_requested_at=requested_at,
+                            cl_ready_at=None, cl_path=None)
+        except (OSError, ValueError) as e:
+            return self._json(HTTPStatus.INTERNAL_SERVER_ERROR,
+                              {"ok": False, "error": f"webhook sent but state not saved: {e}"})
+        return self._json(HTTPStatus.OK, {"ok": True, "job_id": job_id, "cl_status": "requested",
+                                          "cl_requested_at": requested_at, "webhook_status": status})
+
+    def _cl_done(self, payload):
+        # Called by the cover-letter routine from this PC; refuse anything not from 127.0.0.1.
+        if self.client_address[0] not in ("127.0.0.1", "::1"):
+            return self._json(HTTPStatus.FORBIDDEN, {"error": "local requests only"})
+        job_id = self._cl_job_id(payload.get("job_id"))
+        if job_id is None:
+            return
+        if jobstore.find_job(job_id) is None:
+            return self._json(HTTPStatus.NOT_FOUND, {"error": "unknown job_id"})
+        out_dir = coverletter.load_settings().get("output_dir")
+        path = coverletter.valid_letter_path(payload.get("path"), out_dir)
+        if path is None:
+            return self._json(HTTPStatus.BAD_REQUEST, {
+                "error": "path must be an existing .docx file inside the cover-letter output folder"})
+        try:
+            mark = jobstore.set_cl(job_id, cl_status="ready", cl_ready_at=jobstore.now_iso(),
+                                   cl_path=str(path))
+        except (OSError, ValueError) as e:
+            return self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(e)})
+        return self._json(HTTPStatus.OK, {"ok": True, "job_id": job_id, "cl_status": "ready",
+                                          "cl_path": mark.get("cl_path")})
+
+    def _cl_mark(self, query):
+        job_id = (parse_qs(query).get("job_id") or [""])[0]
+        if not job_id:
+            self._json(HTTPStatus.BAD_REQUEST, {"error": "missing job_id"})
+            return None, None
+        mark = jobstore.load_state().get("marks", {}).get(job_id) or {}
+        return job_id, mark
+
+    def _cl_status(self, query):
+        job_id, mark = self._cl_mark(query)
+        if job_id is None:
+            return
+        return self._json(HTTPStatus.OK, {"ok": True, "job_id": job_id,
+                                          **{k: mark.get(k) for k in jobstore.CL_FIELDS}})
+
+    def _cl_open(self, query):
+        # Opens a file on this PC, so refuse requests that come from another site.
+        if self.headers.get("Sec-Fetch-Site") == "cross-site":
+            return self._json(HTTPStatus.FORBIDDEN, {"error": "cross-site request refused"})
+        origin = self.headers.get("Origin")
+        if origin and urlsplit(origin).hostname not in ("127.0.0.1", "localhost"):
+            return self._json(HTTPStatus.FORBIDDEN, {"error": "cross-site request refused"})
+        job_id, mark = self._cl_mark(query)
+        if job_id is None:
+            return
+        out_dir = coverletter.load_settings().get("output_dir")
+        path = coverletter.valid_letter_path(mark.get("cl_path"), out_dir) if mark.get("cl_status") == "ready" else None
+        if path is None:
+            return self._json(HTTPStatus.NOT_FOUND, {"error": "no saved cover letter for this job (or the file moved)"})
+        if not hasattr(os, "startfile"):
+            return self._json(HTTPStatus.NOT_IMPLEMENTED, {"error": "opening files is only supported on Windows"})
+        try:
+            os.startfile(str(path))
+        except OSError as e:
+            return self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"could not open the file: {e}"})
+        return self._json(HTTPStatus.OK, {"ok": True})
 
 
 class Server(ThreadingHTTPServer):

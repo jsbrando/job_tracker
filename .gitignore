@@ -24,3 +24,6 @@ config/profile.json
 *.pdf
 *.log
 logs/
+
+# Webhook signing secret (never commit)
+config/webhook_secret.txt
