@@ -366,7 +366,7 @@ def merge_jobs(batch, scan_date: str | None = None) -> dict:
     }
 
 
-def set_mark(job_id: str, applied=None, ignored=None) -> dict:
+def set_mark(job_id: str, applied=None, ignored=None, rejected=None) -> dict:
     """Update Jason's marks for one job in state.json. Only given fields change."""
     if not isinstance(job_id, str) or not job_id:
         raise ValueError("missing job id")
@@ -377,6 +377,8 @@ def set_mark(job_id: str, applied=None, ignored=None) -> dict:
             mark["applied"] = bool(applied)
         if ignored is not None:
             mark["ignored"] = bool(ignored)
+        if rejected is not None:
+            mark["rejected"] = bool(rejected)
         mark["updated_at"] = now_iso()
         state["marks"][job_id] = mark
         save_state(state)

@@ -4,7 +4,7 @@
   const state = {
     jobs: [],
     marks: {},
-    view: "active",      // active | applied | ignored | all
+    view: "active",      // active | applied | ignored | rejected | all
     search: "",
     // sortKey null = the default multi-key order (DEFAULT_ORDER). A clicked column header
     // becomes the primary key; the default keys then act as tie-breakers.
@@ -27,7 +27,7 @@
   // ------------------------------------------------------------ helpers
   function markFor(id) {
     const m = state.marks[id] || {};
-    return { applied: !!m.applied, ignored: !!m.ignored, updated_at: m.updated_at || null };
+    return { applied: !!m.applied, ignored: !!m.ignored, rejected: !!m.rejected, updated_at: m.updated_at || null };
   }
 
   function safeUrl(url) {
@@ -191,6 +191,7 @@
       case "date_posted": return datePosted(job).toLowerCase() || null;
       case "applied": return m.applied ? 1 : 0;
       case "ignored": return m.ignored ? 1 : 0;
+      case "rejected": return m.rejected ? 1 : 0;
       default: return (job[key] || "").toString().toLowerCase() || null;
     }
   }
@@ -206,7 +207,7 @@
 
   const SORT_LABELS = {
     date_scanned: "Date Scanned", date_posted: "Date Posted", title: "Job Title", company: "Company",
-    location: "Location", job_type: "Type", salary: "Salary", fit: "Fit %", applied: "Applied", ignored: "Ignore",
+    location: "Location", job_type: "Type", salary: "Salary", fit: "Fit %", applied: "Applied", ignored: "Ignore", rejected: "Rejected",
   };
 
   function isDefaultSort() {
@@ -259,13 +260,16 @@
   }
 
   // ------------------------------------------------------------ views
-  // Active: not applied and not ignored. Applied: applied and not ignored.
-  // Ignored: ignored, whether or not applied. All: every job.
+  // Ignored wins over everything (ignored job shows only under Ignored). Otherwise a rejected
+  // job shows only under Rejected, even if also applied.
+  // Active: not applied, not ignored, not rejected. Applied: applied, not ignored, not rejected.
+  // Ignored: ignored. Rejected: rejected and not ignored. All: every job.
   function inView(job, view) {
     const m = markFor(job.id);
-    if (view === "active") return !m.applied && !m.ignored;
-    if (view === "applied") return m.applied && !m.ignored;
+    if (view === "active") return !m.applied && !m.ignored && !m.rejected;
+    if (view === "applied") return m.applied && !m.ignored && !m.rejected;
     if (view === "ignored") return m.ignored;
+    if (view === "rejected") return m.rejected && !m.ignored;
     return true;
   }
 
@@ -273,7 +277,7 @@
   function render() {
     const total = state.jobs.length;
     const ignoredCount = state.jobs.filter((j) => markFor(j.id).ignored).length;
-    // Active: neither applied nor ignored. Applied: applied and not ignored.
+    const rejectedViewCount = state.jobs.filter((j) => inView(j, "rejected")).length;
     const activeCount = state.jobs.filter((j) => inView(j, "active")).length;
     const appliedViewCount = state.jobs.filter((j) => inView(j, "applied")).length;
     const appliedCount = state.jobs.filter((j) => markFor(j.id).applied).length;
@@ -281,21 +285,23 @@
     $("#badge-active").textContent = activeCount;
     $("#badge-applied").textContent = appliedViewCount;
     $("#badge-ignored").textContent = ignoredCount;
+    $("#badge-rejected").textContent = rejectedViewCount;
     $("#badge-all").textContent = total;
 
     let list = state.jobs.filter((j) => inView(j, state.view));
     list = list.filter(matchesSearch);
     list.sort(compare);
 
-    const viewLabel = { active: "active", applied: "applied", ignored: "ignored" }[state.view] || "total";
+    const viewLabel = { active: "active", applied: "applied", ignored: "ignored", rejected: "rejected" }[state.view] || "total";
     $("#counts").textContent =
-      `${total} tracked · ${activeCount} active · ${ignoredCount} ignored · ${appliedCount} applied` +
+      `${total} tracked · ${activeCount} active · ${ignoredCount} ignored · ${rejectedViewCount} rejected · ${appliedCount} applied` +
       `  —  showing ${list.length} ${viewLabel}`;
 
     const notes = {
-      active: "Active jobs: not applied and not ignored. Check Applied to move a job to the Applied list. Check Ignore to hide a job; it moves to the Ignored list and won't be added again by future scans.",
-      applied: "Jobs you applied to (not ignored). Uncheck Applied to move a job back to the Active list.",
-      ignored: "Ignored jobs, whether or not you applied. Uncheck Ignore to move a job back to Active, or to Applied if it is marked applied.",
+      active: "Active jobs: not applied, not ignored and not rejected. Check Applied to move a job to the Applied list. Check Rejected if the company turned you down. Check Ignore to hide a job; it moves to the Ignored list and won't be added again by future scans.",
+      applied: "Jobs you applied to (not ignored or rejected). Uncheck Applied to move a job back to the Active list.",
+      ignored: "Ignored jobs, whether or not you applied or were rejected. Unchecking Ignore moves the job to Rejected if it is marked rejected, otherwise back to Active, or to Applied if it is marked applied.",
+      rejected: "Jobs where the company turned you down (not ignored). Ignore wins over Rejected. Uncheck Rejected to move a job back to Active, or to Applied if it is marked applied.",
       all: "All jobs, including ignored ones (ignored rows are shaded).",
     };
     $("#view-note").textContent = notes[state.view];
@@ -309,7 +315,7 @@
         if (k.key.startsWith("date")) return k.dir === "desc" ? "newest" : "oldest";
         return k.dir === "desc" ? "highest" : "lowest";
       }
-      if (k.key === "applied" || k.key === "ignored") return k.dir === "desc" ? "checked first" : "unchecked first";
+      if (k.key === "applied" || k.key === "ignored" || k.key === "rejected") return k.dir === "desc" ? "checked first" : "unchecked first";
       return k.dir === "asc" ? "A–Z" : "Z–A";
     };
     const parts = chain.map((k, i) => `${label(k)} ${dirWord(k)}`);
@@ -347,6 +353,7 @@
       else if (state.search) emptyEl.textContent = "No jobs match your search in this view.";
       else if (state.view === "ignored") emptyEl.textContent = "No ignored jobs.";
       else if (state.view === "applied") emptyEl.textContent = "No applied jobs.";
+      else if (state.view === "rejected") emptyEl.textContent = "No rejected jobs.";
       else emptyEl.textContent = "No active jobs.";
     } else {
       emptyEl.classList.add("hidden");
@@ -453,6 +460,7 @@
 
     tr.appendChild(checkboxCell(job.id, "applied", m.applied, "Applied"));
     tr.appendChild(checkboxCell(job.id, "ignored", m.ignored, "Ignore"));
+    tr.appendChild(checkboxCell(job.id, "rejected", m.rejected, "Rejected"));
     tr.appendChild(coverLetterCell(job));
     return tr;
   }

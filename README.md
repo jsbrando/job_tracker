@@ -25,7 +25,7 @@ To stop it, close the console window or press `Ctrl+C`.
 
 ## Using the page
 
-Columns: **Date Scanned | Date Posted | Job Title | Company | Location | Type | Salary Posted | Fit | Applied | Ignore**
+Columns: **Date Scanned | Date Posted | Job Title | Company | Location | Type | Salary Posted | Fit | Applied | Ignore | Rejected**
 
 - **Date Posted** is the date the company posted the job. It stays blank when that date isn't known
   (it is never filled with the scan date).
@@ -40,12 +40,17 @@ Columns: **Date Scanned | Date Posted | Job Title | Company | Location | Type | 
 - **Applied**: check when you actually submitted an application.
 - **Ignore**: check to hide the job from the Active list. It moves to the **Ignored** list
   (the *Ignored* tab) and future scans will never add it again. Uncheck it there to bring it back.
-- **View tabs: Active | Applied | Ignored | All**, each with a count badge:
-  - **Active**: jobs that are not applied and not ignored. Checking **Applied** on a job moves it out
+- **Rejected** (right after **Ignore**): check when the company turned you down. It moves the job
+  to the **Rejected** list (the *Rejected* tab) and out of Active and Applied, even if it is marked applied.
+- **View tabs: Active | Applied | Ignored | Rejected | All**, each with a count badge:
+  - **Active**: jobs that are not applied, not ignored and not rejected. Checking **Applied** on a job moves it out
     of Active right away, into the Applied list.
-  - **Applied**: jobs that are applied and not ignored. Unchecking **Applied** there moves the job
+  - **Applied**: jobs that are applied, not ignored and not rejected. Unchecking **Applied** there moves the job
     back to Active.
-  - **Ignored**: ignored jobs, whether or not they were applied. Unchecking **Ignore** moves the job
+  - **Ignored**: ignored jobs, whether or not they were applied or rejected. **Ignored** wins over every
+    other mark. Unchecking **Ignore** moves the job to Rejected if it is marked rejected, otherwise
+    back to Active, or to Applied if it is marked applied.
+  - **Rejected**: jobs marked rejected that are not ignored. Unchecking **Rejected** moves the job
     back to Active, or to Applied if it is marked applied.
   - **All**: every job, with ignored rows shaded.
 - **Default order** (on load, and in every view):
@@ -62,7 +67,7 @@ Columns: **Date Scanned | Date Posted | Job Title | Company | Location | Type | 
 - **Reset sort** (next to Refresh) returns to the default order. It is greyed out while the default
   order is already in use.
 - The search box filters on title, company, location, type, salary, source and dates.
-- The line under the title shows counts: tracked, active, ignored, applied, and how many are shown.
+- The line under the title shows counts: tracked, active, ignored, rejected, applied, and how many are shown.
 - Checkbox changes save right away to `data/state.json`.
 - **Refresh** reloads the data from disk (use it after a scan adds new jobs while the page is open).
 
@@ -233,7 +238,7 @@ Your address and coordinates only ever live in `config/profile.json`, which is n
 ## API (used by the page)
 
 - `GET /api/data` returns `{ "jobs": [...], "state": { "marks": {...} }, "config": {...} }`
-- `POST /api/state` with `{ "id": "<job id>", "applied": true|false, "ignored": true|false }`
+- `POST /api/state` with `{ "id": "<job id>", "applied": true|false, "ignored": true|false, "rejected": true|false }`
 - `GET /api/health` returns `{ "ok": true, "app": "job-tracker" }`
 - `POST /api/cover_letter/request` with `{ "job_id": "<job id>" }` signs and sends the cover-letter webhook, then marks the job `cl_status: "requested"`
 - `POST /api/cover_letter/done` with `{ "job_id": "<job id>", "path": "<full path>" }` (127.0.0.1 only) marks the letter `ready`; the path must be an existing `.docx` inside `output_dir`

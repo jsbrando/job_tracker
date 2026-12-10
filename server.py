@@ -3,7 +3,7 @@
 Serves the page from web/ and a small JSON API, all on 127.0.0.1 only.
   GET  /              -> web/index.html
   GET  /api/data      -> {"jobs": [...], "state": {...}, "config": {...}}
-  POST /api/state     -> body {"id": "<job id>", "applied": bool?, "ignored": bool?}
+  POST /api/state     -> body {"id": "<job id>", "applied": bool?, "ignored": bool?, "rejected": bool?}
   GET  /api/health    -> {"ok": true, "app": "job-tracker"}
   POST /api/cover_letter/request {job_id}        -> signs and POSTs the cover-letter webhook
   POST /api/cover_letter/done {job_id, path}     -> the routine reports the finished .docx (127.0.0.1 only)
@@ -150,16 +150,17 @@ class Handler(BaseHTTPRequestHandler):
         job_id = payload.get("id")
         applied = payload.get("applied")
         ignored = payload.get("ignored")
+        rejected = payload.get("rejected")
         if not isinstance(job_id, str) or not job_id:
             return self._json(HTTPStatus.BAD_REQUEST, {"error": "missing id"})
-        for name, val in (("applied", applied), ("ignored", ignored)):
+        for name, val in (("applied", applied), ("ignored", ignored), ("rejected", rejected)):
             if val is not None and not isinstance(val, bool):
                 return self._json(HTTPStatus.BAD_REQUEST, {"error": f"{name} must be true or false"})
-        if applied is None and ignored is None:
+        if applied is None and ignored is None and rejected is None:
             return self._json(HTTPStatus.BAD_REQUEST, {"error": "nothing to update"})
 
         try:
-            mark = jobstore.set_mark(job_id, applied=applied, ignored=ignored)
+            mark = jobstore.set_mark(job_id, applied=applied, ignored=ignored, rejected=rejected)
         except (OSError, ValueError) as e:
             return self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(e)})
         return self._json(HTTPStatus.OK, {"ok": True, "id": job_id, "mark": mark})
