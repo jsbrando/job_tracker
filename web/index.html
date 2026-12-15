@@ -24,8 +24,22 @@
       </div>
       <button id="refresh" class="btn" title="Reload data from disk">Refresh</button>
       <button id="reset-sort" class="btn" title="Back to the default order: Date Scanned newest, Fit % highest, Salary highest, Date Posted newest">Reset sort</button>
+      <button id="criteria-btn" class="btn" title="Show the job-search criteria: filters, fit score, link rules, job boards and companies" aria-haspopup="dialog" aria-controls="criteria-modal">Search Criteria</button>
     </div>
   </header>
+
+  <div id="criteria-modal" class="modal-backdrop hidden">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="criteria-title">
+      <div class="modal-head">
+        <div>
+          <h2 id="criteria-title">Job Search Criteria</h2>
+          <p class="modal-sub" id="criteria-sub"></p>
+        </div>
+        <button id="criteria-close" class="modal-close" type="button" aria-label="Close" title="Close (Esc)">&times;</button>
+      </div>
+      <div class="modal-body" id="criteria-body"><p class="muted">Loading…</p></div>
+    </div>
+  </div>
 
   <div id="banner" class="banner hidden"></div>
 

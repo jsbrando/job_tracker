@@ -1,0 +1,218 @@
+{
+  "title": "Job Search Criteria",
+  "last_updated": "2026-12-14",
+  "schedule": "Weekdays at 6:30 AM PT. New jobs only (dedupe on URL or company + title).",
+  "sections": [
+    {
+      "title": "Filters",
+      "items": [
+        "US only.",
+        "Fully remote preferred.",
+        "No Seattle, Bellevue or Redmond hybrid; Seattle-area employers are included for fully remote roles only.",
+        "Posted within the last 14 days.",
+        "Pay floor: top of posted range must reach $65/hr (~$135K/yr). A strong fit with no salary listed is allowed.",
+        "Full time, contract-to-hire, or contract.",
+        {
+          "label": "Target titles",
+          "chips": [
+            "Azure/Senior Data Engineer",
+            "Fabric Engineer",
+            "Data Platform Engineer",
+            "Analytics Engineer",
+            "Azure DevOps Engineer",
+            "SRE (Azure)",
+            "Lead Data Engineer",
+            "Staff Data Engineer",
+            "Cloud Data Architect",
+            "Databricks Engineer",
+            "Platform Engineer",
+            "Data Reliability Engineer",
+            "Observability/Telemetry Engineer"
+          ]
+        },
+        {
+          "label": "Key skills",
+          "chips": [
+            "ADF",
+            "ADLS Gen2",
+            "Cosmos/SCOPE",
+            "Kusto/ADX/KQL",
+            "Synapse",
+            "Microsoft Fabric",
+            "Azure SQL",
+            "T-SQL",
+            "SSIS",
+            "C#/.NET",
+            "Python",
+            "PowerShell",
+            "Azure DevOps CI/CD (YAML, Bicep)",
+            "Power BI",
+            "data quality",
+            "governance",
+            "telemetry pipelines",
+            "GDPR/privacy"
+          ]
+        },
+        "Pre-sales and solution-architect roles are labeled.",
+        "AWS, GCP, Snowflake, dbt and Databricks stacks welcome (skills transfer).",
+        "Public Trust or suitability clearances OK; Secret/TS and ITAR are noted."
+      ]
+    },
+    {
+      "title": "Fit Score",
+      "note": "Out of 100",
+      "scores": [
+        {
+          "label": "Skills",
+          "points": 40
+        },
+        {
+          "label": "Role",
+          "points": 20
+        },
+        {
+          "label": "Location",
+          "points": 15
+        },
+        {
+          "label": "Pay",
+          "points": 15
+        },
+        {
+          "label": "Type",
+          "points": 10
+        }
+      ],
+      "items": [
+        "Pay is judged by the top of the posted range: full pay points if the top reaches $65/hr (~$135K/yr).",
+        "Non-Azure stacks (AWS, GCP, Snowflake, dbt, Databricks, Redshift, BigQuery, Airflow, Spark, Terraform) count as transferable equivalents of their Azure counterparts."
+      ]
+    },
+    {
+      "title": "Link Rules",
+      "items": [
+        "Every job needs a working posting URL, verified to load and not expired.",
+        "The employer's direct posting is preferred over aggregators.",
+        "WWR and FlexJobs are paid, so we use the employer's posting instead (WWR falls back to \"WWR link only\").",
+        "Joblist and Lensa are aggregators, traced to the original posting.",
+        "Remotenex is banned (its apply links are broken).",
+        "Monster needs a browser to read.",
+        "FlexJobs listings are matched by their description text."
+      ]
+    },
+    {
+      "title": "Job Boards",
+      "chips": [
+        "LinkedIn (public jobs, read-only)",
+        "Dice",
+        "Glassdoor",
+        "Indeed",
+        "Monster",
+        "FlexJobs",
+        "Lensa",
+        "Joblist",
+        "Built In (incl. Built In Seattle)",
+        "Remotive",
+        "Aworkado",
+        "Wellfound",
+        "We Work Remotely",
+        "Remote OK",
+        "Welcome to the Jungle",
+        "USAJOBS",
+        "Company Greenhouse/Lever/Ashby/Workday boards plus web search",
+        "Hacker News \"Who is hiring?\" (monthly)",
+        "Washington State jobs (careers.wa.gov)",
+        "ClearanceJobs / federal contractors (remote)"
+      ]
+    },
+    {
+      "title": "Companies",
+      "note": "Checked at least weekly",
+      "chips": [
+        "Microsoft",
+        "Amazon",
+        "Meta",
+        "Google",
+        "Apple",
+        "Netflix",
+        "Nvidia",
+        "Salesforce",
+        "Oracle",
+        "Databricks",
+        "Snowflake",
+        "AMC Theatres",
+        "X (X Corp / xAI)",
+        "Tesla",
+        "SpaceX",
+        "Blue Origin",
+        "GameStop",
+        "Realbotix",
+        "AMD",
+        "Anthropic",
+        "Costco",
+        "JPMorgan Chase",
+        "Bank of America",
+        "Boeing",
+        "BECU",
+        "ExxonMobil",
+        "DoorDash",
+        "Fox Corporation",
+        "ABC/Disney",
+        "T-Mobile",
+        "AT&T",
+        "Verizon",
+        "Reddit",
+        "Rumble",
+        "Target",
+        "Comcast",
+        "Adobe",
+        "Palantir",
+        "PayPal",
+        "Intel",
+        "Trump Media & Technology Group",
+        "Cisco",
+        "Carvana",
+        "Ford",
+        "Toyota",
+        "SoFi",
+        "Affirm"
+      ],
+      "groups": [
+        {
+          "label": "Microsoft partners",
+          "chips": [
+            "Avanade",
+            "Slalom",
+            "3Cloud",
+            "Hitachi Solutions",
+            "Insight",
+            "Accenture"
+          ]
+        },
+        {
+          "label": "Seattle-area, remote only",
+          "chips": [
+            "Starbucks",
+            "Expedia",
+            "Zillow",
+            "Alaska Airlines",
+            "Nordstrom",
+            "F5",
+            "Smartsheet",
+            "Providence"
+          ]
+        },
+        {
+          "label": "Federal contractors",
+          "chips": [
+            "Leidos",
+            "SAIC",
+            "Booz Allen Hamilton",
+            "GDIT",
+            "CACI"
+          ]
+        }
+      ]
+    }
+  ]
+}

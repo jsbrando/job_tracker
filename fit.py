@@ -40,7 +40,43 @@ SKILLS_FILE = CONFIG_DIR / "skills.json"
 DESC_DIR = jobstore.DATA_DIR / "descriptions"
 GEO_CACHE_FILE = jobstore.DATA_DIR / "geo_cache.json"
 
-FIT_VERSION = 1
+FIT_VERSION = 2   # 2: pay judged by the top of the posted range; non-Azure stacks count as transferable; more strong role titles
+
+# Non-Azure / cross-cloud tools treated as transferable equivalents of an Azure skill Jason is rated on.
+# The skill is scored with the higher of its own rating and the counterpart's rating, so a role is never
+# scored lower just because its stack isn't Azure.
+TRANSFERABLE_SKILLS = {
+    "aws": "azure",          # AWS -> Azure platform
+    "gcp": "azure",          # GCP / BigQuery -> Azure platform
+    "snowflake": "synapse",  # Snowflake -> Azure Synapse
+    "databricks": "fabric",  # Databricks -> Microsoft Fabric (lakehouse platform)
+    "spark": "databricks",   # Spark / PySpark -> Databricks (Spark on Azure Databricks / Synapse)
+}
+# Tools that share a catalog skill with their Azure counterpart, but only count as that counterpart
+# when the tool itself is named: Airflow is one alias of "Data orchestration", Terraform one of
+# "Infrastructure as code". (id, label, aliases, counterpart id, catalog skill it is detected under)
+CONDITIONAL_TRANSFERABLE_SKILLS = [
+    ("airflow", "Airflow", ["Airflow", "Apache Airflow", "Cloud Composer", "MWAA"], "adf", "orchestration"),
+    ("terraform", "Terraform", ["Terraform"], "iac", "iac"),   # IaC already scores Terraform like Bicep
+]
+# Tools that aren't in config/skills.json: added here so they count toward the skills score,
+# scored with the counterpart's rating. (skills.json is left unchanged.)
+EXTRA_TRANSFERABLE_SKILLS = [
+    # (id, label, aliases, counterpart id)
+    ("redshift", "Amazon Redshift", ["Redshift", "Amazon Redshift", "AWS Redshift"], "synapse"),
+    ("dbt", "dbt", ["dbt", "dbt Core", "dbt Cloud", "data build tool"], "etl"),
+]
+
+# Titles that are strong role matches (full role points), checked before the rules in config.json
+# (whose first rule would otherwise score "Staff ..." titles as 5).
+STRONG_ROLE_TITLES = [
+    (r"\b(lead|staff)\s+data\s+engineer(ing)?\b", "lead / staff data engineer"),
+    (r"\bcloud\s+data\s+architect\b", "cloud data architect"),
+    (r"\bdatabricks\s+(data\s+)?engineer\b", "Databricks engineer"),
+    (r"\bplatform\s+engineer(ing)?\b", "platform engineer"),
+    (r"\bdata\s+reliability\s+engineer\b", "data reliability engineer"),
+    (r"\b(observability|telemetry)\s+engineer\b", "observability / telemetry engineer"),
+]
 
 
 # ------------------------------------------------------------------ settings
@@ -120,6 +156,40 @@ class Settings:
                     self.skills.append(sk)
                     by_key[_norm_key(key)] = sk
         self.by_key = by_key
+        # Extra transferable skills (dbt, Redshift) unless the catalog or profile already defines them.
+        self.transfer_to: dict[str, str] = dict(TRANSFERABLE_SKILLS)
+        for sid, label, als, counterpart in EXTRA_TRANSFERABLE_SKILLS:
+            if _norm_key(sid) in by_key or _norm_key(label) in by_key:
+                sk = by_key.get(_norm_key(sid)) or by_key.get(_norm_key(label))
+            else:
+                sk = Skill(sid, label, als)
+                self.skills.append(sk)
+                by_key[_norm_key(sid)] = sk
+                by_key[_norm_key(label)] = sk
+            self.transfer_to[sk.id] = counterpart
+        self.by_id = {sk.id: sk for sk in self.skills}
+        self.conditional = [
+            (Skill(sid, label, als), counterpart, under)
+            for sid, label, als, counterpart, under in CONDITIONAL_TRANSFERABLE_SKILLS
+        ]
+
+    def skill_rating(self, sk: Skill, variant: str | None, text: str = ""):
+        """Return (rating, origin). Transferable non-Azure skills get their Azure counterpart's rating
+        when that is higher, so the stack choice alone never lowers the score."""
+        rating, origin = self.rating(sk, variant)
+        cp_id = self.transfer_to.get(sk.id)
+        cp = self.by_id.get(cp_id) if cp_id else None
+        if cp is not None and cp is not sk:
+            cp_rating, _ = self.rating(cp, None)
+            if cp_rating > rating or origin.startswith("level:"):
+                return cp_rating, f"transferable (as {cp.label})"
+        for tool, cp_id, under in self.conditional:
+            cp = self.by_id.get(cp_id)
+            if under == sk.id and cp is not None and text and tool.matches(text):
+                cp_rating, _ = self.rating(cp, None)
+                if cp_rating > rating:
+                    return cp_rating, f"transferable ({tool.label} as {cp.label})"
+        return rating, origin
 
     def _lookup(self, source: dict, sk: Skill):
         for key, val in source.items():
@@ -263,7 +333,7 @@ def score_skills(settings: Settings, text: str | None):
         if sk.variants and not sk.matches(all_text):
             hits = sk.variant_matches(all_text)
             variant = hits[0] if hits else None
-        rating, origin = settings.rating(sk, variant)
+        rating, origin = settings.skill_rating(sk, variant, all_text)
         credit = min(1.0, rating / full)
         sum_w += weight
         sum_wc += weight * credit
@@ -291,6 +361,10 @@ def score_skills(settings: Settings, text: str | None):
 def score_role(settings: Settings, job: dict):
     rc = settings.cfg["role"]
     max_pts = settings.cfg["weights"]["role"]
+    title = str(job.get("title") or "")
+    for pattern, label in STRONG_ROLE_TITLES:
+        if re.search(pattern, title, re.I):
+            return {"points": max_pts, "max": max_pts, "detail": label}, None
     for rule in rc["rules"]:
         hay = " ".join(str(job.get(f) or "") for f in rule.get("fields", ["title"]))
         if re.search(rule["pattern"], hay, re.I):
@@ -523,10 +597,9 @@ def score_pay(settings: Settings, job: dict):
         return {"points": pc["none_points"], "max": max_pts, "estimated": True,
                 "detail": "no pay posted"}, ["no pay posted"], []
     label = f"top of range ~${hourly:,.2f}/hr"
-    if hourly >= full:
+    if hourly >= floor:
+        # The top of the posted range reaches the floor: full pay points.
         pts = pc["full_points"]
-    elif hourly >= floor:
-        pts = pc["floor_points"] + (pc["full_points"] - pc["floor_points"]) * (hourly - floor) / (full - floor)
     else:
         return {"points": pc["below_floor_points"], "max": max_pts, "detail": label + ", below floor"}, \
                [f"below floor (${hourly:,.2f}/hr < ${floor:g}/hr)"], ["below floor"]

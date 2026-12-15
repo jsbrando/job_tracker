@@ -674,4 +674,114 @@
   });
 
   loadData();
+
+  // ------------------------------------------------------------ search criteria modal
+  const critModal = $("#criteria-modal");
+  const critBtn = $("#criteria-btn");
+  const critClose = $("#criteria-close");
+  const critBody = $("#criteria-body");
+  const critSub = $("#criteria-sub");
+  let critLoaded = false;
+
+  function critEl(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function critChips(list, extra) {
+    const ul = critEl("ul", "crit-chips" + (extra ? " " + extra : ""));
+    (Array.isArray(list) ? list : []).forEach((c) => ul.appendChild(critEl("li", "", String(c))));
+    return ul;
+  }
+
+  function renderCriteria(data) {
+    critBody.replaceChildren();
+    $("#criteria-title").textContent = data.title || "Job Search Criteria";
+    const sub = [];
+    if (data.schedule) sub.push("Scan schedule: " + data.schedule);
+    if (data.last_updated) sub.push("Last updated " + data.last_updated);
+    critSub.textContent = sub.join(" · ");
+    (Array.isArray(data.sections) ? data.sections : []).forEach((sec) => {
+      const box = critEl("section", "crit-section");
+      const h = critEl("h3", "", sec.title || "");
+      if (sec.note) h.appendChild(critEl("span", "crit-note", sec.note));
+      box.appendChild(h);
+      if (Array.isArray(sec.items)) {
+        const ul = critEl("ul", "crit-list");
+        sec.items.forEach((it) => {
+          const li = critEl("li");
+          if (it && typeof it === "object") {
+            li.appendChild(critEl("span", "crit-label", (it.label || "") + ":"));
+            li.appendChild(critChips(it.chips));
+          } else {
+            li.textContent = String(it);
+          }
+          ul.appendChild(li);
+        });
+        box.appendChild(ul);
+      }
+      if (Array.isArray(sec.scores)) {
+        const ul = critEl("ul", "crit-scores");
+        sec.scores.forEach((s) => {
+          const li = critEl("li");
+          li.appendChild(critEl("span", "pts", String(s.points)));
+          li.appendChild(critEl("span", "lbl", s.label || ""));
+          ul.appendChild(li);
+        });
+        box.appendChild(ul);
+      }
+      if (Array.isArray(sec.chips)) {
+        box.appendChild(critChips(sec.chips, sec.title === "Job Boards" ? "boards" : ""));
+      }
+      if (Array.isArray(sec.groups)) {
+        // Labeled sub-lists, e.g. company groups.
+        sec.groups.forEach((g) => {
+          box.appendChild(critEl("div", "crit-group-label", g.label || ""));
+          box.appendChild(critChips(g.chips));
+        });
+      }
+      critBody.appendChild(box);
+    });
+  }
+
+  async function loadCriteria() {
+    try {
+      const res = await fetch("/search_criteria.json", { cache: "no-store" });
+      if (!res.ok) throw new Error("server returned " + res.status);
+      renderCriteria(await res.json());
+      critLoaded = true;
+    } catch (e) {
+      critBody.replaceChildren(critEl("p", "crit-error", "Could not load the search criteria: " + e.message));
+    }
+  }
+
+  function openCriteria() {
+    critModal.classList.remove("hidden");
+    document.body.classList.add("modal-open");
+    if (!critLoaded) loadCriteria();
+    critClose.focus();
+  }
+
+  function closeCriteria() {
+    if (critModal.classList.contains("hidden")) return;
+    critModal.classList.add("hidden");
+    document.body.classList.remove("modal-open");
+    critBtn.focus();
+  }
+
+  critBtn.addEventListener("click", openCriteria);
+  critClose.addEventListener("click", closeCriteria);
+  critModal.addEventListener("mousedown", (e) => { if (e.target === critModal) closeCriteria(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !critModal.classList.contains("hidden")) {
+      e.preventDefault();
+      closeCriteria();
+    } else if (e.key === "Tab" && !critModal.classList.contains("hidden")) {
+      // Keep keyboard focus inside the dialog while it is open.
+      e.preventDefault();
+      critClose.focus();
+    }
+  });
 })();

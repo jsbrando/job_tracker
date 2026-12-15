@@ -2,6 +2,7 @@
 
 Serves the page from web/ and a small JSON API, all on 127.0.0.1 only.
   GET  /              -> web/index.html
+  GET  /search_criteria.json -> web/search_criteria.json (job-search criteria shown by the "Search Criteria" button)
   GET  /api/data      -> {"jobs": [...], "state": {...}, "config": {...}}
   POST /api/state     -> body {"id": "<job id>", "applied": bool?, "ignored": bool?, "rejected": bool?}
   GET  /api/health    -> {"ok": true, "app": "job-tracker"}
@@ -43,6 +44,7 @@ STATIC_FILES = {
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "application/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
+    "/search_criteria.json": ("search_criteria.json", "application/json; charset=utf-8"),
 }
 
 
