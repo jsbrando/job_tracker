@@ -25,6 +25,7 @@
       <button id="refresh" class="btn" title="Reload data from disk">Refresh</button>
       <button id="reset-sort" class="btn" title="Back to the default order: Date Scanned newest, Fit % highest, Salary highest, Date Posted newest">Reset sort</button>
       <button id="criteria-btn" class="btn" title="Show the job-search criteria: filters, fit score, link rules, job boards and companies" aria-haspopup="dialog" aria-controls="criteria-modal">Search Criteria</button>
+      <button id="addjob-btn" class="btn" title="Add one job from a link to its posting" aria-haspopup="dialog" aria-controls="addjob-modal">Add job</button>
     </div>
   </header>
 
@@ -38,6 +39,32 @@
         <button id="criteria-close" class="modal-close" type="button" aria-label="Close" title="Close (Esc)">&times;</button>
       </div>
       <div class="modal-body" id="criteria-body"><p class="muted">Loading…</p></div>
+    </div>
+  </div>
+
+  <div id="addjob-modal" class="modal-backdrop hidden">
+    <div class="modal modal-narrow" role="dialog" aria-modal="true" aria-labelledby="addjob-title">
+      <div class="modal-head">
+        <div>
+          <h2 id="addjob-title">Add job</h2>
+          <p class="modal-sub">Paste a link to a job posting. It is read, scored for Fit and added to Active.</p>
+        </div>
+        <button id="addjob-close" class="modal-close" type="button" aria-label="Close" title="Close (Esc)">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="addjob-form" class="aj-form" autocomplete="off">
+          <label for="addjob-url" class="aj-label">Job posting URL</label>
+          <div class="aj-row">
+            <input type="text" id="addjob-url" class="aj-input" inputmode="url" spellcheck="false" placeholder="https://…" autofocus>
+            <button id="addjob-submit" class="btn aj-add" type="submit">Add</button>
+          </div>
+          <div id="addjob-status" class="aj-status hidden" role="status" aria-live="polite">
+            <span id="addjob-spinner" class="spinner hidden" aria-hidden="true"></span>
+            <span id="addjob-msg"></span>
+          </div>
+          <button id="addjob-show" class="btn aj-show hidden" type="button">Show it</button>
+        </form>
+      </div>
     </div>
   </div>
 

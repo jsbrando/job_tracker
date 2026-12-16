@@ -784,4 +784,225 @@
       critClose.focus();
     }
   });
+
+  // ------------------------------------------------------------ add job modal
+  const ajModal = $("#addjob-modal");
+  const ajBtn = $("#addjob-btn");
+  const ajClose = $("#addjob-close");
+  const ajForm = $("#addjob-form");
+  const ajUrl = $("#addjob-url");
+  const ajSubmit = $("#addjob-submit");
+  const ajStatus = $("#addjob-status");
+  const ajSpin = $("#addjob-spinner");
+  const ajMsg = $("#addjob-msg");
+  const ajShow = $("#addjob-show");
+  const AJ_POLL_MS = 30 * 1000;
+  const AJ_POLL_MAX_MS = 10 * 60 * 1000;
+  const AJ_CLOSE_MS = 2000;
+  let ajBusy = false;
+  let ajCloseTimer = null;
+  let ajHighlight = null;          // job id to scroll to and flash once the modal closes
+  const ajPending = new Map();     // job id -> { norm, started, timer }
+
+  function ajNorm(u) {
+    try {
+      const x = new URL(u);
+      const host = x.hostname.toLowerCase().replace(/^www\./, "");
+      const path = x.pathname.length > 1 ? x.pathname.replace(/\/+$/, "") : x.pathname;
+      const q = [];
+      x.searchParams.forEach((v, k) => {
+        const lk = k.toLowerCase();
+        if (lk.indexOf("utm_") === 0 || ["fbclid", "gclid", "msclkid", "ref", "refid", "trackingid", "trk"].indexOf(lk) >= 0) return;
+        q.push(k + "=" + v);
+      });
+      q.sort();
+      return host + path + (q.length ? "?" + q.join("&") : "");
+    } catch (e) {
+      return String(u || "");
+    }
+  }
+
+  function ajFit(job) {
+    return job && job.fit !== null && job.fit !== undefined && job.fit !== "" ? ", Fit " + job.fit + "%" : "";
+  }
+
+  function ajAddedText(job) {
+    return "Added: " + (job.title || "(untitled)") + " at " + (job.company || "?") + ajFit(job);
+  }
+
+  function ajSetStatus(kind, text, busy) {
+    ajStatus.className = "aj-status " + kind;
+    ajSpin.classList.toggle("hidden", !busy);
+    ajMsg.textContent = text;
+  }
+
+  function ajClearStatus() {
+    ajStatus.className = "aj-status hidden";
+    ajMsg.textContent = "";
+    ajSpin.classList.add("hidden");
+    ajShow.classList.add("hidden");
+    ajShow.dataset.id = "";
+    ajShow.dataset.view = "";
+  }
+
+  function toast(msg) {
+    const t = document.createElement("div");
+    t.className = "toast";
+    t.setAttribute("role", "status");
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 9000);
+  }
+
+  function showJob(id, view) {
+    state.view = view || "active";
+    state.search = "";
+    $("#search").value = "";
+    render();
+    const tr = rowsEl.querySelector('tr[data-id="' + String(id).replace(/"/g, '\\"') + '"]');
+    if (!tr) return;
+    tr.scrollIntoView({ block: "center", behavior: "smooth" });
+    tr.classList.remove("row-flash");
+    void tr.offsetWidth;
+    tr.classList.add("row-flash");
+    setTimeout(() => tr.classList.remove("row-flash"), 5000);
+  }
+
+  function openAddJob() {
+    if (ajCloseTimer) { clearTimeout(ajCloseTimer); ajCloseTimer = null; }
+    ajModal.classList.remove("hidden");
+    document.body.classList.add("modal-open");
+    if (!ajBusy) { ajClearStatus(); ajUrl.value = ""; }
+    ajUrl.focus();
+  }
+
+  function closeAddJob() {
+    if (ajCloseTimer) { clearTimeout(ajCloseTimer); ajCloseTimer = null; }
+    if (ajModal.classList.contains("hidden")) return;
+    ajModal.classList.add("hidden");
+    document.body.classList.remove("modal-open");
+    ajBtn.focus();
+    if (ajHighlight) {
+      const id = ajHighlight;
+      ajHighlight = null;
+      showJob(id, "active");
+    }
+  }
+
+  function ajWatch(id, url) {
+    if (ajPending.has(id)) return;
+    const entry = { norm: ajNorm(url), started: Date.now(), timer: null };
+    entry.timer = setInterval(async () => {
+      if (Date.now() - entry.started > AJ_POLL_MAX_MS) {
+        clearInterval(entry.timer);
+        ajPending.delete(id);
+        return;
+      }
+      try {
+        const res = await fetch("/api/data", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        const jobs = Array.isArray(data.jobs) ? data.jobs : [];
+        const hit = jobs.find((j) => j.id === id || ajNorm(j.url) === entry.norm);
+        if (!hit) return;
+        clearInterval(entry.timer);
+        ajPending.delete(id);
+        await loadData();
+        toast(ajAddedText(hit));
+      } catch (e) { /* try again at the next tick */ }
+    }, AJ_POLL_MS);
+    ajPending.set(id, entry);
+  }
+
+  async function submitAddJob() {
+    if (ajBusy) return;
+    const url = ajUrl.value.trim();
+    if (!url) {
+      ajSetStatus("err", "Paste the link to a job posting first.", false);
+      ajUrl.focus();
+      return;
+    }
+    ajBusy = true;
+    ajUrl.disabled = true;
+    ajSubmit.disabled = true;
+    ajShow.classList.add("hidden");
+    ajSetStatus("info", "Reading the posting and scoring it. This can take up to 30 seconds…", true);
+    const ctl = new AbortController();
+    const abortTimer = setTimeout(() => ctl.abort(), 60 * 1000);
+    let data = {};
+    let ok = false;
+    let httpStatus = 0;
+    try {
+      const res = await fetch("/api/add_job", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url }),
+        signal: ctl.signal,
+      });
+      httpStatus = res.status;
+      data = await res.json().catch(() => ({}));
+      ok = res.ok;
+    } catch (e) {
+      data = { error: e && e.name === "AbortError" ? "That took too long. Check whether it showed up in Active." : "Could not reach the local server: " + (e && e.message) };
+    } finally {
+      clearTimeout(abortTimer);
+      ajBusy = false;
+      ajUrl.disabled = false;
+      ajSubmit.disabled = false;
+    }
+
+    const hidden = ajModal.classList.contains("hidden");
+    if (!ok) {
+      const msg = data.error || ("The server returned " + httpStatus);
+      if (hidden) toast("Add job failed: " + msg); else { ajSetStatus("err", msg, false); ajUrl.focus(); ajUrl.select(); }
+      return;
+    }
+    if (data.status === "added" && data.job) {
+      await loadData();
+      state.view = "active";
+      state.search = "";
+      $("#search").value = "";
+      render();
+      const text = ajAddedText(data.job);
+      if (hidden) { toast(text); showJob(data.job.id, "active"); return; }
+      ajSetStatus("ok", text, false);
+      ajHighlight = data.job.id;
+      ajCloseTimer = setTimeout(closeAddJob, AJ_CLOSE_MS);
+    } else if (data.status === "exists" && data.job) {
+      const list = data.list || "Active";
+      const text = "Already tracked: " + (data.job.title || "(untitled)") + " at " + (data.job.company || "?") +
+                   ". It's in your " + list + " list.";
+      if (hidden) { toast(text); return; }
+      ajSetStatus("info", text, false);
+      ajShow.dataset.id = data.job.id;
+      ajShow.dataset.view = list.toLowerCase();
+      ajShow.classList.remove("hidden");
+    } else if (data.status === "queued") {
+      const text = data.message || "Ava is adding it. It'll appear in Active in a few minutes.";
+      if (hidden) toast(text); else ajSetStatus("info", text, false);
+      ajWatch(data.id || "", data.url || url);
+      if (!hidden) { ajUrl.value = ""; ajUrl.focus(); }
+    } else {
+      const msg = data.error || "Unexpected answer from the server.";
+      if (hidden) toast("Add job failed: " + msg); else ajSetStatus("err", msg, false);
+    }
+  }
+
+  ajBtn.addEventListener("click", openAddJob);
+  ajClose.addEventListener("click", closeAddJob);
+  ajModal.addEventListener("mousedown", (e) => { if (e.target === ajModal) closeAddJob(); });
+  ajForm.addEventListener("submit", (e) => { e.preventDefault(); submitAddJob(); });
+  ajShow.addEventListener("click", () => {
+    const id = ajShow.dataset.id;
+    const view = ajShow.dataset.view || "active";
+    ajHighlight = null;
+    closeAddJob();
+    if (id) showJob(id, ["active", "applied", "ignored", "rejected"].indexOf(view) >= 0 ? view : "all");
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !ajModal.classList.contains("hidden")) {
+      e.preventDefault();
+      closeAddJob();
+    }
+  });
 })();

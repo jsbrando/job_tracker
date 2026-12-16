@@ -98,9 +98,18 @@ def _scrub(text: str, *secrets: str) -> str:
     return text
 
 
-def send_webhook(job: dict, requested_at: str, url: str | None = None, secret: str | None = None,
-                 timeout: int = TIMEOUT_SECONDS) -> int:
-    """Sign and POST the request. Returns the HTTP status; raises CoverLetterError otherwise."""
+def build_add_job_body(page_url: str) -> bytes:
+    """Body that asks Ava to read a job posting and add it to the tracker."""
+    return json.dumps({"kind": "add_job", "url": page_url}, ensure_ascii=False,
+                      separators=(",", ":")).encode("utf-8")
+
+
+def build_request(body: bytes, url: str | None = None, secret: str | None = None):
+    """The signed webhook POST for body, not sent yet. Returns (request, url, secret).
+
+    The one place that decides the webhook URL (config/profile.json), reads the secret
+    (config/webhook_secret.txt), signs the body and sets the headers, for every kind of request.
+    """
     if url is None:
         url = str(load_settings().get("webhook_url") or "").strip()
     if not url:
@@ -109,12 +118,18 @@ def send_webhook(job: dict, requested_at: str, url: str | None = None, secret: s
         raise CoverLetterError("webhook_url must start with https://")
     if secret is None:
         secret = read_secret()
-    body = build_body(job, requested_at)
     req = urllib.request.Request(url, data=body, method="POST", headers={
         "Content-Type": "application/json",
         "User-Agent": "job-tracker/1.0",
         SIGNATURE_HEADER: sign(secret, body, int(time.time())),
     })
+    return req, url, secret
+
+
+def post_signed(body: bytes, url: str | None = None, secret: str | None = None,
+                timeout: int = TIMEOUT_SECONDS) -> int:
+    """Sign and POST body to the webhook. Returns the HTTP status; raises CoverLetterError otherwise."""
+    req, url, secret = build_request(body, url, secret)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return resp.status
@@ -126,6 +141,18 @@ def send_webhook(job: dict, requested_at: str, url: str | None = None, secret: s
         raise CoverLetterError(f"webhook did not answer within {timeout} seconds")
     except OSError as e:
         raise CoverLetterError(_scrub("could not reach the webhook: " + e.__class__.__name__, url, secret))
+
+
+def send_webhook(job: dict, requested_at: str, url: str | None = None, secret: str | None = None,
+                 timeout: int = TIMEOUT_SECONDS) -> int:
+    """Sign and POST a cover-letter request. Returns the HTTP status; raises CoverLetterError otherwise."""
+    return post_signed(build_body(job, requested_at), url=url, secret=secret, timeout=timeout)
+
+
+def send_add_job(page_url: str, url: str | None = None, secret: str | None = None,
+                 timeout: int = TIMEOUT_SECONDS) -> int:
+    """Sign and POST an "add this job posting" request ({"kind":"add_job","url":...}) for Ava."""
+    return post_signed(build_add_job_body(page_url), url=url, secret=secret, timeout=timeout)
 
 
 # ---------------------------------------------------------------- paths

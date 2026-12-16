@@ -10,6 +10,7 @@ Serves the page from web/ and a small JSON API, all on 127.0.0.1 only.
   POST /api/cover_letter/done {job_id, path}     -> the routine reports the finished .docx (127.0.0.1 only)
   GET  /api/cover_letter/status?job_id=          -> the job's cover-letter state
   GET  /api/cover_letter/open?job_id=            -> shows the saved .docx selected in Windows Explorer
+  POST /api/add_job {url}                        -> reads a posting and adds it to Active (or hands it to Ava)
 
 Usage:
   python server.py            start the server
@@ -32,6 +33,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import addjob
 import coverletter
 import jobstore
 
@@ -118,7 +120,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._local_host_ok():
             return self._json(HTTPStatus.FORBIDDEN, {"error": "localhost only"})
         path = urlsplit(self.path).path
-        if path not in ("/api/state", "/api/cover_letter/request", "/api/cover_letter/done"):
+        if path not in ("/api/state", "/api/cover_letter/request", "/api/cover_letter/done", "/api/add_job"):
             return self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
         # Only accept JSON from this same page (a form on another site can't send JSON).
@@ -144,6 +146,8 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(payload, dict):
             return self._json(HTTPStatus.BAD_REQUEST, {"error": "body must be an object"})
 
+        if path == "/api/add_job":
+            return self._add_job(payload)
         if path == "/api/cover_letter/request":
             return self._cl_request(payload)
         if path == "/api/cover_letter/done":
@@ -166,6 +170,40 @@ class Handler(BaseHTTPRequestHandler):
         except (OSError, ValueError) as e:
             return self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(e)})
         return self._json(HTTPStatus.OK, {"ok": True, "id": job_id, "mark": mark})
+
+    # ---------------------------------------------------------- add job
+    QUEUED_MESSAGE = ("Couldn't read that page directly, so Ava is adding it. "
+                      "It'll appear in Active in a few minutes.")
+
+    def _add_job(self, payload):
+        """POST /api/add_job {url}: read the posting here and add it, or hand it to Ava."""
+        try:
+            url = addjob.validate_url(payload.get("url"))
+        except addjob.AddJobError as e:
+            return self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(e)})
+        try:
+            result = addjob.add_from_url(url)
+        except addjob.AddJobError as e:
+            return self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(e)})
+        except addjob.CannotRead:
+            return self._add_job_queue(url)
+        except (OSError, ValueError) as e:
+            return self._json(HTTPStatus.INTERNAL_SERVER_ERROR,
+                              {"ok": False, "error": f"could not add the job: {e}"})
+        except Exception as e:  # keep the server answering whatever the page contained
+            return self._json(HTTPStatus.INTERNAL_SERVER_ERROR,
+                              {"ok": False, "error": f"could not add the job ({e.__class__.__name__})"})
+        return self._json(HTTPStatus.OK, {"ok": True, **result})
+
+    def _add_job_queue(self, url):
+        try:
+            coverletter.send_add_job(url)
+        except coverletter.CoverLetterError as e:
+            return self._json(HTTPStatus.BAD_GATEWAY, {
+                "ok": False,
+                "error": "Couldn't read that page directly, and Ava couldn't be reached to add it: " + str(e)})
+        return self._json(HTTPStatus.OK, {"ok": True, "status": "queued", "message": self.QUEUED_MESSAGE,
+                                          "id": jobstore.stable_job_id({"url": url}), "url": url})
 
     # ---------------------------------------------------------- cover letters
     def _cl_job_id(self, value):
