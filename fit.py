@@ -40,11 +40,11 @@ SKILLS_FILE = CONFIG_DIR / "skills.json"
 DESC_DIR = jobstore.DATA_DIR / "descriptions"
 GEO_CACHE_FILE = jobstore.DATA_DIR / "geo_cache.json"
 
-FIT_VERSION = 2   # 2: pay judged by the top of the posted range; non-Azure stacks count as transferable; more strong role titles
+FIT_VERSION = 3   # 3: transferable skills keep your own rating plus a modest bonus; unrated tools (dbt, Kubernetes...) count as gaps
 
 # Non-Azure / cross-cloud tools treated as transferable equivalents of an Azure skill Jason is rated on.
-# The skill is scored with the higher of its own rating and the counterpart's rating, so a role is never
-# scored lower just because its stack isn't Azure.
+# The skill keeps your own rating for it, plus a modest bonus when the counterpart is rated higher
+# (see TRANSFER_BONUS_* below). It never takes the counterpart's rating.
 TRANSFERABLE_SKILLS = {
     "aws": "azure",          # AWS -> Azure platform
     "gcp": "azure",          # GCP / BigQuery -> Azure platform
@@ -55,12 +55,14 @@ TRANSFERABLE_SKILLS = {
 # Tools that share a catalog skill with their Azure counterpart, but only count as that counterpart
 # when the tool itself is named: Airflow is one alias of "Data orchestration", Terraform one of
 # "Infrastructure as code". (id, label, aliases, counterpart id, catalog skill it is detected under)
+# Airflow is an exception: when a job names Airflow and no other orchestration tool, the skill is scored
+# as unrated (absent), because you haven't used Airflow.
 CONDITIONAL_TRANSFERABLE_SKILLS = [
     ("airflow", "Airflow", ["Airflow", "Apache Airflow", "Cloud Composer", "MWAA"], "adf", "orchestration"),
     ("terraform", "Terraform", ["Terraform"], "iac", "iac"),   # IaC already scores Terraform like Bicep
 ]
 # Tools that aren't in config/skills.json: added here so they count toward the skills score,
-# scored with the counterpart's rating. (skills.json is left unchanged.)
+# scored like their counterpart (own rating plus the modest transferable bonus). (skills.json is left unchanged.)
 EXTRA_TRANSFERABLE_SKILLS = [
     # (id, label, aliases, counterpart id)
     ("redshift", "Amazon Redshift", ["Redshift", "Amazon Redshift", "AWS Redshift"], "synapse"),
@@ -76,6 +78,21 @@ STRONG_ROLE_TITLES = [
     (r"\bplatform\s+engineer(ing)?\b", "platform engineer"),
     (r"\bdata\s+reliability\s+engineer\b", "data reliability engineer"),
     (r"\b(observability|telemetry)\s+engineer\b", "observability / telemetry engineer"),
+]
+
+# Transferable bonus: a skill rated by you gets TRANSFER_BONUS_SHARE of the gap to its counterpart's rating,
+# at most TRANSFER_BONUS_MAX points, and never less than your own rating. Skills you haven't rated
+# (origin "level:...", e.g. dbt) and skills you rated 0 (e.g. gcp) get no bonus, so they stay gaps.
+TRANSFER_BONUS_SHARE = 0.25
+TRANSFER_BONUS_MAX = 1.0
+
+# Tools that aren't in config/skills.json and that you haven't rated: added here so a job asking for them
+# counts them as gaps (unrated = absent = 0) instead of ignoring them. (skills.json is left unchanged.)
+EXTRA_UNRATED_SKILLS = [
+    # (id, label, aliases)
+    ("kubernetes", "Kubernetes", ["Kubernetes", "K8s"]),
+    ("golang", "Golang", ["Golang"]),
+    ("prometheus", "Prometheus", ["Prometheus"]),
 ]
 
 
@@ -167,29 +184,59 @@ class Settings:
                 by_key[_norm_key(sid)] = sk
                 by_key[_norm_key(label)] = sk
             self.transfer_to[sk.id] = counterpart
+        # Unrated tools (Kubernetes, Golang, Prometheus) unless the catalog or profile already defines them.
+        for sid, label, als in EXTRA_UNRATED_SKILLS:
+            if _norm_key(sid) not in by_key and _norm_key(label) not in by_key:
+                sk = Skill(sid, label, als)
+                self.skills.append(sk)
+                by_key[_norm_key(sid)] = sk
+                by_key[_norm_key(label)] = sk
         self.by_id = {sk.id: sk for sk in self.skills}
         self.conditional = [
             (Skill(sid, label, als), counterpart, under)
             for sid, label, als, counterpart, under in CONDITIONAL_TRANSFERABLE_SKILLS
         ]
 
+    @staticmethod
+    def _with_transfer_bonus(rating: float, origin: str, cp_rating: float) -> float:
+        """Your own rating plus a modest bonus for a stronger counterpart; never below your own rating.
+        Unrated skills get no bonus."""
+        if origin.startswith("level:") or rating <= 0 or cp_rating <= rating:
+            return rating
+        return round(rating + min(TRANSFER_BONUS_MAX, TRANSFER_BONUS_SHARE * (cp_rating - rating)), 2)
+
     def skill_rating(self, sk: Skill, variant: str | None, text: str = ""):
-        """Return (rating, origin). Transferable non-Azure skills get their Azure counterpart's rating
-        when that is higher, so the stack choice alone never lowers the score."""
+        """Return (rating, origin). Transferable non-Azure skills keep your own rating for them, plus a
+        modest bonus when their Azure counterpart is rated higher. Unrated skills get no bonus."""
         rating, origin = self.rating(sk, variant)
         cp_id = self.transfer_to.get(sk.id)
         cp = self.by_id.get(cp_id) if cp_id else None
         if cp is not None and cp is not sk:
             cp_rating, _ = self.rating(cp, None)
-            if cp_rating > rating or origin.startswith("level:"):
-                return cp_rating, f"transferable (as {cp.label})"
+            new = self._with_transfer_bonus(rating, origin, cp_rating)
+            if new > rating:
+                return new, f"transferable bonus (as {cp.label})"
         for tool, cp_id, under in self.conditional:
+            if under != sk.id or not text or not tool.matches(text):
+                continue
+            if tool.id == "airflow":
+                if not self._other_alias_matches(sk, tool, text):
+                    absent = float(self.cfg["skills"]["unrated_level_ratings"].get("absent", 0))
+                    return absent, "level:absent"
+                continue   # other orchestration tools are named too: keep your own orchestration rating
             cp = self.by_id.get(cp_id)
-            if under == sk.id and cp is not None and text and tool.matches(text):
+            if cp is not None:
                 cp_rating, _ = self.rating(cp, None)
-                if cp_rating > rating:
-                    return cp_rating, f"transferable ({tool.label} as {cp.label})"
+                new = self._with_transfer_bonus(rating, origin, cp_rating)
+                if new > rating:
+                    return new, f"transferable bonus ({tool.label} as {cp.label})"
         return rating, origin
+
+    @staticmethod
+    def _other_alias_matches(sk: Skill, tool: Skill, text: str) -> bool:
+        """True if the catalog skill matches the text through an alias other than the tool's own names."""
+        tool_words = {p.pattern for p in tool.patterns}
+        return any(p.search(text) for p in sk.patterns if p.pattern not in tool_words)
 
     def _lookup(self, source: dict, sk: Skill):
         for key, val in source.items():
