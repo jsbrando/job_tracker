@@ -31,12 +31,17 @@
 * { box-sizing: border-box; }
 body {
   margin: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
   font-size: 14px;
   color: var(--text);
   background: var(--bg);
 }
 .topbar {
+  flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 12px 24px;
@@ -96,14 +101,21 @@ h1 { margin: 0; font-size: 22px; }
 }
 .btn:hover { background: var(--accent-soft); }
 
-main { padding: 12px 24px 24px; }
-.view-note { margin: 4px 0 10px; color: var(--muted); min-height: 1.2em; }
+main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 24px 12px;
+}
+.view-note { margin: 4px 0 10px; color: var(--muted); min-height: 1.2em; flex-shrink: 0; }
 .table-wrap {
+  flex: 1;
+  min-height: 0;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 8px;
   overflow: auto;
-  max-height: calc(100vh - 210px);
 }
 table { width: 100%; border-collapse: collapse; }
 thead th {
@@ -256,6 +268,7 @@ input[type="checkbox"]:disabled { opacity: 0.6; cursor: default; }
   border: 1px solid var(--danger-border);
 }
 footer {
+  flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 8px 24px;
