@@ -1,0 +1,59 @@
+{
+  "_comment": "Local daily pipeline settings. No personal data belongs here. Profile details stay in config/profile.json (not committed).",
+  "local_mode": true,
+  "min_fit": 85,
+  "max_cover_letters": 6,
+  "posted_within_days": 14,
+  "pay_floor_hourly": 65,
+  "hours_per_year": 2080,
+  "verify_urls": true,
+  "ollama_url": "http://127.0.0.1:11434",
+  "ollama_model": "huihui_ai/qwen2.5-abliterate:32b",
+  "ollama_fallback_models": [
+    "huihui_ai/qwen2.5-abliterate:32b",
+    "huihui_ai/qwen2.5-abliterate:72b",
+    "huihui_ai/llama3.3-abliterated:70b"
+  ],
+  "search_queries": [
+    "Azure Data Engineer",
+    "Senior Data Engineer",
+    "Fabric Engineer",
+    "Analytics Engineer",
+    "Azure DevOps Engineer",
+    "Databricks Engineer",
+    "Data Platform Engineer"
+  ],
+  "banned_domains": [
+    "remotenex.com",
+    "remotenex"
+  ],
+  "seattle_area": [
+    "seattle",
+    "bellevue",
+    "redmond"
+  ],
+  "seattle_employers": [
+    "Microsoft",
+    "Amazon",
+    "Starbucks",
+    "Expedia",
+    "Zillow",
+    "Alaska Airlines",
+    "Nordstrom",
+    "F5",
+    "Smartsheet",
+    "Providence",
+    "T-Mobile",
+    "Costco",
+    "Boeing",
+    "BECU"
+  ],
+  "consultancy_companies": [
+    "Avanade",
+    "Slalom",
+    "3Cloud",
+    "Hitachi Solutions",
+    "Insight",
+    "Accenture"
+  ]
+}

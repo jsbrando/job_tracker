@@ -47,6 +47,26 @@ def load_settings() -> dict:
     return section if isinstance(section, dict) else {}
 
 
+def local_generation_enabled() -> bool:
+    """True when Generate CL should write the letter on this PC (Ollama / template).
+
+    Local mode is on when config/pipeline.json has local_mode true, when
+    cover_letters.local_mode is true in profile.json, or when no webhook_url is set.
+    """
+    settings = load_settings()
+    if settings.get("local_mode") is True:
+        return True
+    if settings.get("local_mode") is False:
+        return False
+    try:
+        pipeline = jobstore.read_json(jobstore.BASE_DIR / "config" / "pipeline.json", {}) or {}
+    except (OSError, ValueError):
+        pipeline = {}
+    if isinstance(pipeline, dict) and pipeline.get("local_mode") is True:
+        return True
+    return not str(settings.get("webhook_url") or "").strip()
+
+
 def read_secret() -> str:
     try:
         with open(SECRET_FILE, "r", encoding="ascii") as f:

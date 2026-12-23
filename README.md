@@ -76,13 +76,19 @@ Columns: **Date Scanned | Date Posted | Job Title | Company | Location | Type | 
 ```
 GitHub-Ava\
   Start Job Tracker.bat   launcher (starts server, opens Brave)
+  Run-DailyJobPipeline.ps1  one-command local scan, ingest, and cover letters
   server.py               local web server + JSON API (127.0.0.1; port from config.json)
+  pipeline.py             daily pipeline orchestrator used by the PowerShell script
+  scanner.py              public job-feed scanner and criteria filters
+  lettergen.py            local Ollama / template cover letters and .docx writer
   add_jobs.py             merges newly scanned jobs into data/jobs.json (and scores them)
   fit.py                  Fit % score (python fit.py --rescore)
   jobstore.py             shared helpers: file I/O, stable job ids, merge, marks
   config.json             port, browser settings and the generic Fit weights and tiers
   config\
     skills.json           skill catalog for Fit: skill names and the words that match them
+    pipeline.json         local pipeline defaults (Fit threshold, Ollama model, queries)
+    ats_boards.json       public Greenhouse / Lever / Ashby board tokens
     profile.json          your personal Fit values: skill ratings, home, pay floor (local only, not in Git)
   README.md
   .gitignore
@@ -158,6 +164,48 @@ URL, the id is the hash of `company|title|location`, lowercased with spaces coll
 - `port`: default `8765`. If it's busy, the next free port up to `port + 10` is used.
 - `open_browser`: `true` makes `server.py` open the page on start.
 - `browser`: `"brave"` tries Brave first, then the default browser. Set `"default"` to skip Brave.
+
+## Local daily pipeline (no cloud assistant)
+
+On this PC you can run the whole weekday scan, tracker ingest, and tailored cover-letter
+generation from one PowerShell command. It uses public job feeds, your local tracker files,
+and local Ollama when it is running. No Cursor or cloud-assistant tokens are required.
+
+```powershell
+cd E:\GitHub-Ava
+.\Run-DailyJobPipeline.ps1
+```
+
+The script finds Python the same way `Start Job Tracker.bat` does (`python`, then `py`, then
+`%LocalAppData%\Programs\Python\Python314\python.exe`), starts Ollama if needed, then runs
+`pipeline.py`.
+
+Useful flags:
+
+```powershell
+.\Run-DailyJobPipeline.ps1 -SkipScan
+.\Run-DailyJobPipeline.ps1 -SkipCoverLetters
+.\Run-DailyJobPipeline.ps1 -MinFit 85 -MaxCoverLetters 6
+.\Run-DailyJobPipeline.ps1 -OllamaModel huihui_ai/qwen2.5-abliterate:32b
+.\Run-DailyJobPipeline.ps1 -JobId <job id>
+.\Run-DailyJobPipeline.ps1 -StartServer
+.\Run-DailyJobPipeline.ps1 -DryRun
+.\Run-DailyJobPipeline.ps1 -InstallScheduledTask
+```
+
+`-InstallScheduledTask` registers a weekday 6:30 AM task named `JobTracker Daily Pipeline`.
+
+What the pipeline does:
+
+1. Scans public sources: Greenhouse / Lever / Ashby boards in `config/ats_boards.json`, LinkedIn guest search, Dice public pages, Remotive, Remote OK, and USAJOBS when `USAJOBS_API_KEY` is set.
+2. Applies `web/search_criteria.json`: US-only, remote preferred, no Seattle / Bellevue / Redmond hybrid, posted within 14 days, pay floor $65/hr when listed, skip Remotenex, verify posting URLs.
+3. Dedupes against `data/jobs.json` (URL or company + title), saves descriptions, scores Fit, and adds new jobs through `jobstore.merge_jobs`.
+4. Writes tailored `.docx` cover letters for new jobs at or above Fit 85 (cap 6 per run), plus any job with `cl_status: pending` or an explicit `-JobId`. Letters go to `cover_letters.output_dir` in `config/profile.json`, or `data/cover_letters` if that folder is not set.
+5. If Ollama is stopped, it falls back to a structured template that still follows the writing rules. Optional cloud keys (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`) are used only when set.
+
+`config/pipeline.json` has `"local_mode": true`, so **Generate CL** in the tracker writes the letter on this PC in a background thread. Set `cover_letters.local_mode` to `false` in `profile.json` if you want the old signed webhook path instead.
+
+Personal files stay local: `data/`, `config/profile.json`, and `config/webhook_secret.txt` are gitignored.
 
 ## Adding jobs from the daily scan
 
@@ -251,8 +299,9 @@ half-written JSON file.
 ## Cover letters
 
 The last column, **Cover Letter**, has a **Generate CL** button on every row (Active and Ignored views).
-Clicking it sends a signed request to a private webhook, which starts a Grok Bot routine run that writes
-the letter. The button then shows **Writing…** and the page checks every 10 seconds for up to 5 minutes.
+With local mode on (the default in `config/pipeline.json`), clicking it writes the letter on this PC
+with local Ollama or the template fallback. If local mode is off and a webhook is configured, it sends
+a signed request to that private webhook instead. The button then shows **Writing…** and the page checks every 10 seconds for up to 5 minutes.
 When the letter is ready it turns into **Open CL** (plus a small **Regenerate** link that asks first). If
 nothing arrives in 5 minutes it shows **Retry**.
 
@@ -299,3 +348,6 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8766/api/cover_letter/done 
 
 `python test_coverletter.py` checks the signing, the signed POST (against a throwaway local receiver and a
 dummy secret) and the path rules. It never touches the real secret or webhook.
+
+`python test_scanner.py`, `python test_lettergen.py`, and `python test_pipeline.py` cover the local
+scanner filters, cover-letter rules, and pipeline dry-run / ingest path with mocked HTTP and Ollama.
