@@ -1,5 +1,7 @@
 # Job Tracker (local)
 
+**Local daily pipeline:** [README_LOCAL_PIPELINE.md](README_LOCAL_PIPELINE.md)
+
 A small local web app that tracks the jobs found by the daily job scan, plus your
 **Applied** and **Ignore** marks. It runs on your own PC and only listens on
 `127.0.0.1`, so nothing is exposed to the network. Python standard library only: no
