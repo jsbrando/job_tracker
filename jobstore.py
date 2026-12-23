@@ -391,7 +391,7 @@ CL_FIELDS = ("cl_status", "cl_requested_at", "cl_ready_at", "cl_path")
 def set_cl(job_id: str, **fields) -> dict:
     """Update the cover-letter fields of one job's entry in state.json.
 
-    Allowed fields: cl_status ("requested" | "ready"), cl_requested_at, cl_ready_at, cl_path.
+    Allowed fields: cl_status ("pending" | "requested" | "ready"), cl_requested_at, cl_ready_at, cl_path.
     A value of None removes the field. Applied/Ignore marks are left alone.
     """
     if not isinstance(job_id, str) or not job_id:

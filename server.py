@@ -6,7 +6,7 @@ Serves the page from web/ and a small JSON API, all on 127.0.0.1 only.
   GET  /api/data      -> {"jobs": [...], "state": {...}, "config": {...}}
   POST /api/state     -> body {"id": "<job id>", "applied": bool?, "ignored": bool?, "rejected": bool?}
   GET  /api/health    -> {"ok": true, "app": "job-tracker"}
-  POST /api/cover_letter/request {job_id}        -> signs and POSTs the cover-letter webhook
+  POST /api/cover_letter/request {job_id}        -> local Ollama generation, or the signed webhook
   POST /api/cover_letter/done {job_id, path}     -> the routine reports the finished .docx (127.0.0.1 only)
   GET  /api/cover_letter/status?job_id=          -> the job's cover-letter state
   GET  /api/cover_letter/open?job_id=            -> shows the saved .docx selected in Windows Explorer
@@ -223,6 +223,16 @@ class Handler(BaseHTTPRequestHandler):
         if job is None:
             return self._json(HTTPStatus.NOT_FOUND, {"error": "unknown job_id"})
         requested_at = jobstore.now_iso()
+        if coverletter.local_generation_enabled():
+            try:
+                jobstore.set_cl(job_id, cl_status="requested", cl_requested_at=requested_at,
+                                cl_ready_at=None, cl_path=None)
+            except (OSError, ValueError) as e:
+                return self._json(HTTPStatus.INTERNAL_SERVER_ERROR,
+                                  {"ok": False, "error": f"could not save cover-letter state: {e}"})
+            threading.Thread(target=self._cl_generate_local, args=(job_id,), daemon=True).start()
+            return self._json(HTTPStatus.OK, {"ok": True, "job_id": job_id, "cl_status": "requested",
+                                              "cl_requested_at": requested_at, "mode": "local"})
         try:
             status = coverletter.send_webhook(job, requested_at)
         except coverletter.CoverLetterError as e:
@@ -235,6 +245,13 @@ class Handler(BaseHTTPRequestHandler):
                               {"ok": False, "error": f"webhook sent but state not saved: {e}"})
         return self._json(HTTPStatus.OK, {"ok": True, "job_id": job_id, "cl_status": "requested",
                                           "cl_requested_at": requested_at, "webhook_status": status})
+
+    def _cl_generate_local(self, job_id):
+        try:
+            import lettergen
+            lettergen.generate_for_job(job_id)
+        except Exception as e:
+            sys.stderr.write(f"local cover letter failed for {job_id}: {e}\n")
 
     def _cl_done(self, payload):
         # Called by the cover-letter routine from this PC; refuse anything not from 127.0.0.1.

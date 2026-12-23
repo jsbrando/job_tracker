@@ -1,0 +1,33 @@
+{
+  "_comment": "Public ATS board tokens for target companies. Add or edit entries to extend the scan. Tokens are the public board slugs, not secrets.",
+  "greenhouse": {
+    "Databricks": "databricks",
+    "Reddit": "reddit",
+    "DoorDash": "doordashusa",
+    "SoFi": "sofi",
+    "Affirm": "affirm",
+    "Anthropic": "anthropic",
+    "Smartsheet": "smartsheet",
+    "3Cloud": "3cloud",
+    "SpaceX": "spacex",
+    "Cloudflare": "cloudflare",
+    "Stripe": "stripe",
+    "Airbnb": "airbnb",
+    "Lyft": "lyft",
+    "Pinterest": "pinterest",
+    "Dropbox": "dropbox",
+    "Twilio": "twilio",
+    "Okta": "okta",
+    "GitLab": "gitlab",
+    "Elastic": "elastic",
+    "MongoDB": "mongodb",
+    "Datadog": "datadog"
+  },
+  "lever": {
+    "Palantir": "palantir"
+  },
+  "ashby": {
+    "OpenAI": "openai",
+    "Notion": "notion"
+  }
+}
