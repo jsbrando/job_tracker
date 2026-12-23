@@ -16,5 +16,9 @@
 | `-DryRun` | Scan and print results. Do not write jobs or letters. |
 | `-SkipScan` | Skip the job scan. Generate cover letters only. |
 | `-SkipCoverLetters` | Scan and ingest jobs. Skip cover letters. |
+| `-MinBoardFit 65` | Add a scanned job only when Fit is 65% or higher. |
+| `-MinFit 85` | Auto-generate cover letters only when Fit is 85% or higher. |
 | `-InstallScheduledTask` | Register a weekday 6:30 AM scheduled task. |
+| `"min_board_fit": 65` in `config/pipeline.json` | Default board cutoff. |
+| `"min_fit": 85` in `config/pipeline.json` | Default cover-letter cutoff. |
 | `"local_mode": true` in `config/pipeline.json` | **Generate CL** writes the letter on this PC. |

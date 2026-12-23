@@ -74,6 +74,19 @@ class FilterTests(unittest.TestCase):
         self.assertTrue(scanner.url_looks_expired(200, "This job is no longer available"))
         self.assertFalse(scanner.url_looks_expired(200, "Apply now for this Senior Data Engineer role"))
 
+    def test_board_fit_cutoff_defaults_to_65(self):
+        cfg = scanner.load_pipeline_config()
+        self.assertEqual(int(cfg.get("min_board_fit") or 0), 65)
+        self.assertEqual(int(cfg.get("min_fit") or 0), 85)
+        low = dict(REMOTE_DE, fit=64, fit_score=64)
+        high = dict(REMOTE_DE, fit=65, fit_score=65)
+        ok, score = scanner.meets_board_fit(low, 65)
+        self.assertFalse(ok)
+        self.assertEqual(score, 64)
+        ok, score = scanner.meets_board_fit(high, 65)
+        self.assertTrue(ok)
+        self.assertEqual(score, 65)
+
 
 class ParserTests(unittest.TestCase):
     def test_linkedin_cards(self):
@@ -145,7 +158,7 @@ class IsolationAndDedupeTests(unittest.TestCase):
             return [scanner.make_job(**REMOTE_DE)]
 
         with patch.object(scanner, "SOURCES", (("Bad", boom), ("Good", ok_source))):
-            result = scanner.scan_all(verify=False)
+            result = scanner.scan_all(verify=False, min_board_fit=0)
         self.assertEqual(len(result["jobs"]), 1)
         self.assertEqual(result["jobs"][0]["company"], "Acme Data")
         self.assertTrue(any(e["source"] == "Bad" for e in result["errors"]))
@@ -155,9 +168,22 @@ class IsolationAndDedupeTests(unittest.TestCase):
         def ok_source(**kwargs):
             return [scanner.make_job(**dict(REMOTE_DE, url="https://example.com/jobs/other-url"))]
         with patch.object(scanner, "SOURCES", (("Good", ok_source),)):
-            result = scanner.scan_all(verify=False)
+            result = scanner.scan_all(verify=False, min_board_fit=0)
         self.assertEqual(result["jobs"], [])
         self.assertTrue(any(s.get("reason") == "already tracked" for s in result["skipped"]))
+
+    def test_scan_skips_jobs_below_board_fit(self):
+        def ok_source(**kwargs):
+            low = scanner.make_job(**dict(REMOTE_DE, url="https://example.com/jobs/low-fit"))
+            high = scanner.make_job(**dict(REMOTE_DE, company="High Fit Co",
+                                           url="https://example.com/jobs/high-fit"))
+            low["fit"] = low["fit_score"] = 64
+            high["fit"] = high["fit_score"] = 72
+            return [low, high]
+        with patch.object(scanner, "SOURCES", (("Good", ok_source),)):
+            result = scanner.scan_all(verify=False, min_board_fit=65)
+        self.assertEqual([j["company"] for j in result["jobs"]], ["High Fit Co"])
+        self.assertTrue(any("below board minimum 65" in str(s.get("reason")) for s in result["skipped"]))
 
 
 if __name__ == "__main__":

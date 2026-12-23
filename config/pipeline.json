@@ -1,6 +1,7 @@
 {
   "_comment": "Local daily pipeline settings. No personal data belongs here. Profile details stay in config/profile.json (not committed).",
   "local_mode": true,
+  "min_board_fit": 65,
   "min_fit": 85,
   "max_cover_letters": 6,
   "posted_within_days": 14,

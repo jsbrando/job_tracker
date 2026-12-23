@@ -742,10 +742,34 @@ SOURCES = (
 )
 
 
-def scan_all(fetcher_map=None, verify=None, skip_tracked=True) -> dict:
+def score_job_fit(job: dict) -> int:
+    """Score Fit for a scanned job and store it on the dict. Does not write jobs.json."""
+    import fit
+    score, breakdown = fit.score_job(job, job.get("description") or None)
+    fit.apply_score(job, score, breakdown)
+    return int(score)
+
+
+def meets_board_fit(job: dict, min_board_fit: int) -> tuple[bool, int | None]:
+    """True when the job's Fit is at or above the board cutoff."""
+    try:
+        score = job.get("fit_score")
+        if score is None:
+            score = job.get("fit")
+        if score is None:
+            score = score_job_fit(job)
+        score = int(round(float(score)))
+    except Exception:
+        return False, None
+    return score >= int(min_board_fit), score
+
+
+def scan_all(fetcher_map=None, verify=None, skip_tracked=True, min_board_fit=None) -> dict:
     """Run every source. Returns {jobs, sources, errors, skipped}."""
     cfg = load_pipeline_config()
     verify = cfg.get("verify_urls", True) if verify is None else verify
+    if min_board_fit is None:
+        min_board_fit = int(cfg.get("min_board_fit") or 65)
     fetcher_map = fetcher_map or {}
     keys = existing_keys() if skip_tracked else None
     found, kept, skipped, errors, source_stats = [], [], [], [], []
@@ -792,6 +816,11 @@ def scan_all(fetcher_map=None, verify=None, skip_tracked=True) -> dict:
                 continue
         if job.get("source") == "LinkedIn" and not job.get("description"):
             fetch_linkedin_description(job)
+        ok, score = meets_board_fit(job, min_board_fit)
+        if not ok:
+            label = "unscored" if score is None else f"fit {score} below board minimum {min_board_fit}"
+            skipped.append({**job, "reason": label})
+            continue
         if url_key:
             seen_urls.add(url_key)
         if ct:

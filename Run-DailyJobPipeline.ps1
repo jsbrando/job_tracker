@@ -6,12 +6,14 @@
 .EXAMPLE
   .\Run-DailyJobPipeline.ps1
   .\Run-DailyJobPipeline.ps1 -SkipScan -MinFit 85 -MaxCoverLetters 6
+  .\Run-DailyJobPipeline.ps1 -MinBoardFit 65 -MinFit 85
   .\Run-DailyJobPipeline.ps1 -InstallScheduledTask
 #>
 [CmdletBinding()]
 param(
     [switch]$SkipScan,
     [switch]$SkipCoverLetters,
+    [int]$MinBoardFit = 65,
     [int]$MinFit = 85,
     [int]$MaxCoverLetters = 6,
     [string]$OllamaModel = "",
@@ -116,6 +118,7 @@ if ($StartServer) {
 $pyArgs = @("pipeline.py")
 if ($SkipScan) { $pyArgs += "--skip-scan" }
 if ($SkipCoverLetters) { $pyArgs += "--skip-cover-letters" }
+if ($PSBoundParameters.ContainsKey("MinBoardFit")) { $pyArgs += @("--min-board-fit", "$MinBoardFit") }
 if ($PSBoundParameters.ContainsKey("MinFit")) { $pyArgs += @("--min-fit", "$MinFit") }
 if ($PSBoundParameters.ContainsKey("MaxCoverLetters")) { $pyArgs += @("--max-cover-letters", "$MaxCoverLetters") }
 if ($OllamaModel) { $pyArgs += @("--ollama-model", $OllamaModel) }

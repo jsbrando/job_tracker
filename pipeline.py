@@ -4,7 +4,7 @@ Usage:
   python pipeline.py
   python pipeline.py --skip-scan
   python pipeline.py --skip-cover-letters
-  python pipeline.py --min-fit 85 --max-cover-letters 6
+  python pipeline.py --min-board-fit 65 --min-fit 85 --max-cover-letters 6
   python pipeline.py --job-id <id>
   python pipeline.py --dry-run
   python pipeline.py --ollama-model huihui_ai/qwen2.5-abliterate:32b
@@ -30,11 +30,31 @@ def _fit_of(job: dict):
         return -1
 
 
+def filter_board_fit(jobs: list, min_board_fit: int) -> tuple[list, list]:
+    """Keep jobs at or above the board Fit cutoff. Score any job that has no Fit yet."""
+    kept, skipped = [], []
+    for job in jobs:
+        ok, score = scanner.meets_board_fit(job, min_board_fit)
+        if ok:
+            kept.append(job)
+        else:
+            skipped.append({
+                "id": jobstore.stable_job_id(job),
+                "title": job.get("title"),
+                "company": job.get("company"),
+                "fit": score,
+                "reason": "unscored" if score is None else f"fit {score} below board minimum {min_board_fit}",
+            })
+    return kept, skipped
+
+
 def ingest(jobs: list, dry_run: bool = False) -> dict:
     if dry_run:
         return {
             "added": [{"id": jobstore.stable_job_id(j), "title": j.get("title"),
-                       "company": j.get("company"), "fit": None} for j in jobs],
+                       "company": j.get("company"),
+                       "fit": j.get("fit_score") if j.get("fit_score") is not None else j.get("fit")}
+                      for j in jobs],
             "skipped_existing": [],
             "skipped_ignored": [],
             "rejected_no_link": [],
@@ -45,9 +65,11 @@ def ingest(jobs: list, dry_run: bool = False) -> dict:
     return jobstore.merge_jobs(jobs)
 
 
-def run_pipeline(skip_scan=False, skip_cover_letters=False, min_fit=None, max_cover_letters=None,
-                 ollama_model=None, job_id=None, dry_run=False, scan_result=None) -> dict:
+def run_pipeline(skip_scan=False, skip_cover_letters=False, min_fit=None, min_board_fit=None,
+                 max_cover_letters=None, ollama_model=None, job_id=None, dry_run=False,
+                 scan_result=None) -> dict:
     cfg = scanner.load_pipeline_config()
+    min_board_fit = int(cfg.get("min_board_fit") or 65) if min_board_fit is None else int(min_board_fit)
     min_fit = int(cfg.get("min_fit") or 85) if min_fit is None else int(min_fit)
     max_cover_letters = int(cfg.get("max_cover_letters") or 6) if max_cover_letters is None else int(max_cover_letters)
     if not dry_run:
@@ -58,6 +80,9 @@ def run_pipeline(skip_scan=False, skip_cover_letters=False, min_fit=None, max_co
         "sources": [],
         "scan_errors": [],
         "new_jobs": [],
+        "skipped_low_fit": [],
+        "min_board_fit": min_board_fit,
+        "min_fit": min_fit,
         "cover_letters": [],
         "cover_letter_errors": [],
         "tracker_url": "",
@@ -67,10 +92,12 @@ def run_pipeline(skip_scan=False, skip_cover_letters=False, min_fit=None, max_co
     if job_id:
         skip_scan = True
     if not skip_scan:
-        scan_result = scan_result if scan_result is not None else scanner.scan_all()
+        scan_result = scan_result if scan_result is not None else scanner.scan_all(min_board_fit=min_board_fit)
         summary["sources"] = scan_result.get("sources") or []
         summary["scan_errors"] = scan_result.get("errors") or []
-        ingested = ingest(scan_result.get("jobs") or [], dry_run=dry_run)
+        board_jobs, low_fit = filter_board_fit(scan_result.get("jobs") or [], min_board_fit)
+        summary["skipped_low_fit"] = low_fit
+        ingested = ingest(board_jobs, dry_run=dry_run)
         added = ingested.get("added") or []
         # Reload Fit scores written by merge_jobs.
         stored = {j["id"]: j for j in jobstore.load_jobs().get("jobs", [])}
@@ -135,11 +162,20 @@ def print_summary(summary: dict) -> None:
         for e in summary["scan_errors"]:
             print(f"  {e.get('source')}: {e.get('error')}")
     print("")
+    print(f"Board Fit minimum: {summary.get('min_board_fit')}%")
+    print(f"Cover letter Fit minimum: {summary.get('min_fit')}%")
     print(f"New jobs added: {len(summary.get('new_jobs') or [])}")
     for j in summary.get("new_jobs") or []:
         fit = j.get("fit")
         fit_s = f"{fit}%" if fit is not None else "n/a"
         print(f"  {fit_s:>5}  {j.get('title')} | {j.get('company')}")
+    skipped_low = summary.get("skipped_low_fit") or []
+    if skipped_low:
+        print(f"Skipped (Fit below board minimum): {len(skipped_low)}")
+        for j in skipped_low:
+            fit = j.get("fit")
+            fit_s = f"{fit}%" if fit is not None else "n/a"
+            print(f"  {fit_s:>5}  {j.get('title')} | {j.get('company')}")
     print("")
     print(f"Cover letters created: {len(summary.get('cover_letters') or [])}")
     for c in summary.get("cover_letters") or []:
@@ -158,7 +194,10 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Local daily job scan, tracker ingest, and cover letters")
     ap.add_argument("--skip-scan", action="store_true")
     ap.add_argument("--skip-cover-letters", action="store_true")
-    ap.add_argument("--min-fit", type=int, default=None)
+    ap.add_argument("--min-board-fit", type=int, default=None,
+                    help="minimum Fit %% to add a scanned job to the board (default: 65)")
+    ap.add_argument("--min-fit", type=int, default=None,
+                    help="minimum Fit %% to auto-generate a cover letter (default: 85)")
     ap.add_argument("--max-cover-letters", type=int, default=None)
     ap.add_argument("--ollama-model")
     ap.add_argument("--job-id")
@@ -168,6 +207,7 @@ def main(argv=None) -> int:
     summary = run_pipeline(
         skip_scan=args.skip_scan,
         skip_cover_letters=args.skip_cover_letters,
+        min_board_fit=args.min_board_fit if args.min_board_fit is not None else cfg.get("min_board_fit"),
         min_fit=args.min_fit if args.min_fit is not None else cfg.get("min_fit"),
         max_cover_letters=args.max_cover_letters if args.max_cover_letters is not None else cfg.get("max_cover_letters"),
         ollama_model=args.ollama_model,

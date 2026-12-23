@@ -187,7 +187,7 @@ Useful flags:
 ```powershell
 .\Run-DailyJobPipeline.ps1 -SkipScan
 .\Run-DailyJobPipeline.ps1 -SkipCoverLetters
-.\Run-DailyJobPipeline.ps1 -MinFit 85 -MaxCoverLetters 6
+.\Run-DailyJobPipeline.ps1 -MinBoardFit 65 -MinFit 85 -MaxCoverLetters 6
 .\Run-DailyJobPipeline.ps1 -OllamaModel huihui_ai/qwen2.5-abliterate:32b
 .\Run-DailyJobPipeline.ps1 -JobId <job id>
 .\Run-DailyJobPipeline.ps1 -StartServer
@@ -201,8 +201,8 @@ What the pipeline does:
 
 1. Scans public sources: Greenhouse / Lever / Ashby boards in `config/ats_boards.json`, LinkedIn guest search, Dice public pages, Remotive, Remote OK, and USAJOBS when `USAJOBS_API_KEY` is set.
 2. Applies `web/search_criteria.json`: US-only, remote preferred, no Seattle / Bellevue / Redmond hybrid, posted within 14 days, pay floor $65/hr when listed, skip Remotenex, verify posting URLs.
-3. Dedupes against `data/jobs.json` (URL or company + title), saves descriptions, scores Fit, and adds new jobs through `jobstore.merge_jobs`.
-4. Writes tailored `.docx` cover letters for new jobs at or above Fit 85 (cap 6 per run), plus any job with `cl_status: pending` or an explicit `-JobId`. Letters go to `cover_letters.output_dir` in `config/profile.json`, or `data/cover_letters` if that folder is not set.
+3. Dedupes against `data/jobs.json` (URL or company + title), scores Fit, and adds a job only when Fit is at least 65% (`min_board_fit` / `-MinBoardFit`). Jobs under 65% are not written to `data/jobs.json`.
+4. Writes tailored `.docx` cover letters for new jobs at or above Fit 85 (`min_fit` / `-MinFit`, cap 6 per run), plus any job with `cl_status: pending` or an explicit `-JobId`. Letters go to `cover_letters.output_dir` in `config/profile.json`, or `data/cover_letters` if that folder is not set.
 5. If Ollama is stopped, it falls back to a structured template that still follows the writing rules. Optional cloud keys (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`) are used only when set.
 
 `config/pipeline.json` has `"local_mode": true`, so **Generate CL** in the tracker writes the letter on this PC in a background thread. Set `cover_letters.local_mode` to `false` in `profile.json` if you want the old signed webhook path instead.
